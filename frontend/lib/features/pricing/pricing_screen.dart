@@ -6,6 +6,7 @@ import '../../core/config/pricing_config.dart';
 import '../../core/theme/musika_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/musika_widgets.dart';
+import '../../core/widgets/musika_motion.dart';
 import '../../core/widgets/page_head.dart';
 import '../../core/widgets/pricing_widgets.dart';
 
@@ -23,8 +24,7 @@ class PricingScreen extends StatelessWidget {
           const PageHead(
             eyebrow: 'Year 1 pricing',
             title: 'Free for musicians. Venues pay only when they hire.',
-            subtitle:
-                'No payments are processed in this academic prototype. Every price below is a proposed Year-1 price in Philippine pesos (₱).',
+            subtitle: 'No payments are processed in this academic prototype. Every price below is a proposed Year-1 price in Philippine pesos (₱).',
             titleSize: 44,
             padding: EdgeInsets.only(bottom: 20),
           ),
@@ -46,8 +46,7 @@ class PricingScreen extends StatelessWidget {
                 title: 'Musician account',
                 price: '₱0',
                 cadence: 'Year 1 — always free',
-                description:
-                    'Musicians keep 100% of the agreed gig fee. No commission, no booking fee, no subscription required.',
+                description: 'Musicians keep 100% of the agreed gig fee. No commission, no booking fee, no subscription required.',
                 features: const [
                   'Browse and apply to gigs',
                   'Accept or decline invites',
@@ -72,8 +71,7 @@ class PricingScreen extends StatelessWidget {
                 title: 'Founding Venue Pass',
                 price: '₱299',
                 cadence: 'one-time, Months 1–2',
-                description:
-                    'An optional early-venue package. Limited to the founding pilot.',
+                description: 'An optional early-venue package. Limited to the founding pilot.',
                 features: const [
                   'Founding venue badge',
                   '2 free 7-day boosts (worth ₱398)',
@@ -129,8 +127,7 @@ class PricingScreen extends StatelessWidget {
                 title: 'Booking success fee',
                 price: '3%',
                 cadence: 'min ₱100 · max ₱500',
-                description:
-                    'Paid by the venue only when a booking is confirmed. Refunded if the gig is cancelled.',
+                description: 'Paid by the venue only when a booking is confirmed. Refunded if the gig is cancelled.',
                 features: const [
                   '3% of the gig budget',
                   'Minimum ₱100, maximum ₱500',
@@ -428,15 +425,17 @@ class _PlanCard extends StatelessWidget {
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
-            child: highlighted
-                ? ElevatedButton(
-                    onPressed: onAction,
-                    child: Text(actionLabel),
-                  )
-                : OutlinedButton(
-                    onPressed: onAction,
-                    child: Text(actionLabel),
-                  ),
+            child: HoverScale(
+              child: highlighted
+                  ? ElevatedButton(
+                      onPressed: onAction,
+                      child: Text(actionLabel),
+                    )
+                  : OutlinedButton(
+                      onPressed: onAction,
+                      child: Text(actionLabel),
+                    ),
+            ),
           ),
         ],
       ),
@@ -479,9 +478,7 @@ class _Timeline extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final columns = c.maxWidth >= 1000
-            ? 5
-            : (c.maxWidth >= 700 ? 3 : 1);
+        final columns = c.maxWidth >= 1000 ? 5 : (c.maxWidth >= 700 ? 3 : 1);
         final spacing = 14.0;
         final width = (c.maxWidth - spacing * (columns - 1)) / columns;
         return Wrap(
@@ -660,7 +657,9 @@ class _FeeCalculator extends StatefulWidget {
 }
 
 class _FeeCalculatorState extends State<_FeeCalculator> {
-  final _budget = TextEditingController(text: '${PricingConfig.exampleGigBudget}');
+  final _budget = TextEditingController(
+    text: '${PricingConfig.exampleGigBudget}',
+  );
   String? _error;
 
   double? get _value {
@@ -899,9 +898,21 @@ class _FeeSteps extends StatelessWidget {
   const _FeeSteps();
 
   static const _steps = [
-    ('1', 'Venue posts a gig', 'Posting is free. No fee is charged at this point.'),
-    ('2', 'Venue confirms a booking', 'The fee is calculated: 3% of the budget, clamped to ₱100–₱500.'),
-    ('3', 'Gig is cancelled', 'The proposed fee is refunded. Musicians never pay it.'),
+    (
+      '1',
+      'Venue posts a gig',
+      'Posting is free. No fee is charged at this point.',
+    ),
+    (
+      '2',
+      'Venue confirms a booking',
+      'The fee is calculated: 3% of the budget, clamped to ₱100–₱500.',
+    ),
+    (
+      '3',
+      'Gig is cancelled',
+      'The proposed fee is refunded. Musicians never pay it.',
+    ),
   ];
 
   @override

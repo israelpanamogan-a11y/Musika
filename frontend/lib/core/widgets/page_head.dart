@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/musika_theme.dart';
 import 'decorations.dart';
+import 'musika_motion.dart';
 
 /// Inner-page header: eyebrow + large headline, optional trailing action.
 /// Mirrors the section headers on the homepage.
@@ -33,9 +34,7 @@ class PageHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleStyle = Theme.of(context)
-        .textTheme
-        .headlineLarge
+    final titleStyle = Theme.of(context).textTheme.headlineLarge
         ?.copyWith(fontSize: titleSize ?? 44);
     final sub = subtitle == null
         ? null
@@ -44,10 +43,11 @@ class PageHead extends StatelessWidget {
             child: Text(
               subtitle!,
               style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14.5,
-                  height: 1.5,
-                  color: MusikaColors.muted),
+                fontFamily: 'Inter',
+                fontSize: 14.5,
+                height: 1.5,
+                color: MusikaColors.muted,
+              ),
             ),
           );
 
@@ -55,11 +55,25 @@ class PageHead extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (eyebrow != null) ...[
-          Eyebrow(eyebrow!),
+          RevealFade(
+            delay: Duration.zero,
+            blur: 4,
+            offset: 8,
+            child: Eyebrow(eyebrow!),
+          ),
           const SizedBox(height: 12),
         ],
-        Text(title, style: titleStyle),
-        ?sub,
+        RevealFade(
+          delay: const Duration(milliseconds: 70),
+          child: Text(title, style: titleStyle),
+        ),
+        if (sub != null)
+          RevealFade(
+            delay: const Duration(milliseconds: 140),
+            blur: 4,
+            offset: 12,
+            child: sub,
+          ),
       ],
     );
 
@@ -76,7 +90,7 @@ class PageHead extends StatelessWidget {
                 const SizedBox(width: 20),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: action!,
+                  child: HoverScale(child: action!),
                 ),
               ],
             ],

@@ -87,6 +87,9 @@ the head carries an action.
 | `accentGlow()` | `decorations.dart` | The mint glow under primary buttons and lifted cards |
 | `ArtTile` | `home/widgets/art_tile.dart` | Gradient artwork; `rings: true` draws vinyl grooves |
 | `HoverLift` | `musika_widgets.dart` | The 3 px hover rise + click press used on clickable cards |
+| `RevealFade` | `musika_motion.dart` | Fades, lifts and softens a block into place once |
+| `TiltOnHover` | `musika_motion.dart` | Tilts artwork toward the pointer (max 5°) |
+| `HoverScale` | `musika_motion.dart` | Grows a button or link by 3% on hover |
 
 Buttons: `ElevatedButton` is the primary action (mint, pill, accent glow);
 `OutlinedButton` is secondary (panel fill, hairline border); `DangerButton`
@@ -110,9 +113,18 @@ Motion is short and directional, never decorative for its own sake.
   (10 px radius, 12% mint). It slides between tabs in 300 ms; hovering an
   inactive link only lightens its text.
 - **Cards** rise 3 px on hover and press down on click (`HoverLift`), used on
-  gig cards, artist cards, song cards and the homepage talent wall.
+  gig cards, artist cards and the homepage talent wall.
+- **Artwork** tilts toward the pointer by up to 5° and grows 1% while hovered
+  (`TiltOnHover`) — the hero card, talent-wall portraits and song covers. It
+  is a compositor transform, so it never re-lays-out the grid.
+- **Buttons** grow 3% on hover (`HoverScale`) — page-head actions, the hero
+  call-to-action pair, the join band and pricing plan buttons.
+- **Page content** enters once with a 520 ms reveal: 18 px rise, 8 px blur and
+  a fade, sequenced 0 → 70 → 140 ms down a page head (`RevealFade`). Content
+  that is already on screen when a page loads is never re-animated.
 - **Reduced motion**: when the OS asks for it (`MediaQuery.disableAnimations`),
-  route changes and hover lifts resolve instantly.
+  route changes, hover lifts, tilts, scales and reveals resolve instantly and
+  the decorative blur is not built at all.
 
 ## Homepage sections
 

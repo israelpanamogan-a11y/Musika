@@ -32,13 +32,14 @@ the manual evaluation results. It is the evidence behind the claims in Chapter
 | Frontend role-function tests | `flutter test test/role_functions_test.dart` | **14 passed**, 0 failed |
 | Frontend reachability tests | `flutter test test/ui_gaps_test.dart` | **6 passed**, 0 failed |
 | Frontend motion tests | `flutter test test/motion_test.dart` | **2 passed**, 0 failed |
+| Frontend motion-widget tests | `flutter test test/motion_widgets_test.dart` | **6 passed**, 0 failed |
 | Frontend pricing tests | `flutter test test/pricing_test.dart` | **5 passed**, 0 failed |
 | Frontend navigation-indicator tests | `flutter test test/nav_indicator_test.dart` | **5 passed**, 0 failed |
 | Frontend static analysis | `flutter analyze` | **No issues found** |
 | Clean-setup verification | `python scripts/clean_setup_check.py` | **24 / 24 steps passed** |
 | Manual test cases | see `docs/manual-test-cases.md` | **37 / 37 passed** |
 
-**Total automated checks: 399** (82 + 21 + 9 + 37 + 47 + 179 + 24), plus 37 manual cases.
+**Total automated checks: 405** (82 + 21 + 9 + 37 + 47 + 185 + 24), plus 37 manual cases.
 
 ---
 
@@ -146,10 +147,11 @@ This is the layer that answers "does every screen have real data behind it".
 
 ## 4. Frontend tests
 
-`flutter test` - 179 passed (8 widget + 45 responsive + 31 access-control + 16
+`flutter test` - 185 passed (8 widget + 45 responsive + 31 access-control + 16
 photo-upload + 9 dashboard + 8 applications + 8 profile + 7 invites + 8
-notifications + 7 songs + 14 role functions + 6 reachability + 2 motion + 5
-pricing + 5 navigation-indicator). `flutter analyze` - no issues found.
+notifications + 7 songs + 14 role functions + 6 reachability + 2 motion + 6
+motion widgets + 5 pricing + 5 navigation-indicator). `flutter analyze` - no
+issues found.
 
 | Test | What it covers |
 | --- | --- |

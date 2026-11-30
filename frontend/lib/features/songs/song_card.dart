@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/models.dart';
 import '../../core/theme/musika_theme.dart';
 import '../../core/widgets/decorations.dart';
+import '../../core/widgets/musika_motion.dart';
 import '../../core/widgets/musika_widgets.dart';
 import '../home/widgets/art_tile.dart';
 
@@ -89,9 +90,10 @@ class SongCard extends StatelessWidget {
     );
 
     final height = artworkHeight;
-    return height == null
+    final artwork = height == null
         ? AspectRatio(aspectRatio: 1, child: stack)
         : SizedBox(height: height, child: stack);
+    return TiltOnHover(maxTilt: 4, child: artwork);
   }
 
   @override

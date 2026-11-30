@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/api/models.dart';
 import '../../../core/theme/musika_theme.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/musika_motion.dart';
 import '../../../core/widgets/musika_widgets.dart';
 import '../widgets/art_tile.dart';
 
@@ -68,17 +69,24 @@ class SectionHead extends StatelessWidget {
           final head = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Eyebrow(eyebrow, color: eyebrowColor),
+              RevealFade(
+                blur: 3,
+                offset: 8,
+                child: Eyebrow(eyebrow, color: eyebrowColor),
+              ),
               const SizedBox(height: 14),
-              Text(
-                title,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1.2,
-                  color: titleColor,
-                  height: 1.12,
+              RevealFade(
+                delay: const Duration(milliseconds: 70),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 34,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -1.2,
+                    color: titleColor,
+                    height: 1.12,
+                  ),
                 ),
               ),
             ],
@@ -90,10 +98,7 @@ class SectionHead extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 head,
-                if (trailing != null) ...[
-                  const SizedBox(height: 16),
-                  trailing,
-                ],
+                if (trailing != null) ...[const SizedBox(height: 16), trailing],
               ],
             );
           }
@@ -116,7 +121,12 @@ class MusicianCard extends StatelessWidget {
   final Musician musician;
   final String badge;
   final VoidCallback onTap;
-  const MusicianCard({super.key, required this.musician, required this.badge, required this.onTap});
+  const MusicianCard({
+    super.key,
+    required this.musician,
+    required this.badge,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -133,62 +143,76 @@ class MusicianCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(
-              aspectRatio: 1.06,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: ArtTile(variant: m.name.length, radius: BorderRadius.circular(14), rings: true)),
-                  Positioned.fill(
-                    child: Center(
-                      child: Text(
-                        initialsOf(m.name),
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 58,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -2,
-                          color: Color(0x3DFFFFFF),
+            TiltOnHover(
+              maxTilt: 4,
+              child: AspectRatio(
+                aspectRatio: 1.06,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ArtTile(
+                        variant: m.name.length,
+                        radius: BorderRadius.circular(14),
+                        rings: true,
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Center(
+                        child: Text(
+                          initialsOf(m.name),
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 58,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -2,
+                            color: Color(0x3DFFFFFF),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xCC08120E),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: MusikaColors.accent.withValues(alpha: 0.30)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 4,
-                            height: 4,
-                            decoration: const BoxDecoration(
-                              color: MusikaColors.accent,
-                              shape: BoxShape.circle,
-                            ),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xCC08120E),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: MusikaColors.accent.withValues(alpha: 0.30),
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            badge.toUpperCase(),
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                              color: MusikaColors.accent,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 4,
+                              decoration: const BoxDecoration(
+                                color: MusikaColors.accent,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 6),
+                            Text(
+                              badge.toUpperCase(),
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: MusikaColors.accent,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 13),
@@ -226,7 +250,11 @@ class MusicianCard extends StatelessWidget {
               trade,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontFamily: 'Inter', fontSize: 12.5, color: MusikaColors.muted),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12.5,
+                color: MusikaColors.muted,
+              ),
             ),
           ],
         ),
