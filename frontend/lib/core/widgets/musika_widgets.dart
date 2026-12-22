@@ -190,6 +190,7 @@ class StatusChip extends StatelessWidget {
       case 'rejected':
       case 'declined':
       case 'cancelled':
+      case 'expired':
         fg = const Color(0xFFFF9296);
         bg = const Color(0x22E5484D);
         break;
@@ -203,6 +204,7 @@ class StatusChip extends StatelessWidget {
       'rejected' => 'Rejected',
       'declined' => 'Declined',
       'cancelled' => 'Cancelled',
+      'expired' => 'Expired',
       'booked' => 'Booked',
       'completed' => 'Completed',
       'pending' => 'Pending',

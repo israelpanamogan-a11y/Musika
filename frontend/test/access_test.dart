@@ -57,7 +57,7 @@ const _protected = {
 
 bool allowed(String role, String route) {
   if (_musicianOnly.contains(route)) return role == 'musician';
-  if (_posterOnly.contains(route)) return role == 'client' || role == 'recruiter';
+  if (_posterOnly.contains(route)) return role == 'client';
   if (_musicianOrRecruiter.contains(route)) return role == 'musician' || role == 'recruiter';
   return true; // /dashboard and everything public
 }
@@ -139,9 +139,18 @@ void main() {
   });
 
   testWidgets('a recruiter reaches the recruiter pages', (tester) async {
-    for (final route in ['/gigs/new', '/gigs/mine', '/invites/mine', '/profile/me', '/dashboard', '/musicians']) {
+    for (final route in ['/invites/mine', '/profile/me', '/dashboard', '/musicians']) {
       final location = await openRoute(tester, route, role: 'recruiter');
       expect(location, route);
+    }
+  });
+
+  testWidgets('a recruiter cannot open standard gig posting or management', (
+    tester,
+  ) async {
+    for (final route in ['/gigs/new', '/gigs/mine']) {
+      final location = await openRoute(tester, route, role: 'recruiter');
+      expect(location, '/dashboard');
     }
   });
 }

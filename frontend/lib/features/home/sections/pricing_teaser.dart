@@ -46,9 +46,11 @@ class PricingTeaserBand extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Founding Venue Pass ₱${PricingConfig.foundingVenuePass} · '
+                        'Phase 1: free access for musicians and venues · '
+                        'Founding Venue Pass ₱${PricingConfig.foundingVenuePass} / '
+                        '${PricingConfig.passDurationDays} days · '
                         'Boosts from ₱${PricingConfig.boost7Days} · '
-                        'Booking fee 3% (₱${PricingConfig.bookingFeeMin}–₱${PricingConfig.bookingFeeMax})',
+                        'Phase 3 venue fee ${PricingConfig.phase3BookingFeePercent}% (phase-gated)',
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 13,

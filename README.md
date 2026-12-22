@@ -39,15 +39,29 @@ both sides leave a review. Recruiters can also invite musicians directly.
 - Role-based dashboards
 - A single design system shared by every screen, built to the supplied
   high-fidelity mockups (dark canvas, mint accent, pill actions)
-- A public Year-1 pricing page (musicians free, Founding Venue Pass, featured
-  boosts, venue-only booking fee, optional plans, and a live fee calculator —
-  informational only; no money is processed)
+- A public phased pricing page (Phase 1 free growth, Free Venue Account with 2
+  postings/month, 30-day Founding Venue Pass, planned promotions, Phase 3
+  venue-only 3% fee off by default, planned subscriptions, and Phase 5 payment
+  gating — informational only; no money is processed)
+- A dedicated admin workspace: overview and needs-attention counts, a unified
+  payment queue for bulk search, recruitment fees and role memberships, user
+  search and suspension, monetization controls and a read-only audit log
+- Manual-verification memberships: Founding Venue Pass ₱299, Musician Pro ₱99,
+  Venue Pro ₱999 and Recruiter Pro ₱799, each 30 days. Requests stay pending
+  until an admin verifies the reference; there is no automatic renewal
+- A recruiter **Bulk Talent Search** module: ₱499 / ₱699 / ₱999 one-time
+  packages, advanced filters, shortlist limits, comparison, bulk invitations and
+  CSV export. Purchases remain pending until an admin verifies the real payment
+  reference; the prototype has no online payment gateway
+- A separate **Recruitment Campaign** service (₱999 per campaign, not bulk
+  search) and the existing placement workflow with ₱175 fee records, kept
+  distinct from Bulk Talent Search
 - Flutter web front end (mobile-friendly) and FastAPI + PostgreSQL back end
 - Seed data, automated tests, and documentation
 
 **Out of scope (limitations)**
 
-- Real payments, commissions, subscriptions
+- Real payments, commissions and automatic recurring subscriptions
 - Public hosting, custom domain, real users
 - Messaging, push or email notifications, audio or video upload
 - Identity verification of musicians or venues
@@ -60,7 +74,8 @@ both sides leave a review. Recruiters can also invite musicians directly.
 | --- | --- | --- |
 | **Musician** | Solo artists, bands, session players | Edit their profile and photo, browse gigs, apply with a message and demo link, withdraw, accept or decline invites, review a client |
 | **Client** | Bars, venues, event organizers | Post and manage gigs, view applicants, accept or reject, mark complete, review the musician |
-| **Recruiter** | Labels, producers | Browse the musician directory, send invites, track responses, post gigs too |
+| **Recruiter** | Labels, producers | Browse the musician directory, send invites, track responses, run recruitment placements and Bulk Talent Search. Standard gigs belong to client/venue accounts. |
+| **Admin** | Platform operator | Verify or reject manual payments, manage users and suspensions, change monetization, review recruitment fees and read the audit log. Cannot act as another role or edit user content. |
 
 Every one of those functions is exercised end to end by
 `backend/scripts/role_matrix.py` (47 steps), covered by the widget tests in
@@ -68,37 +83,21 @@ Every one of those functions is exercised end to end by
 reachability by `frontend/test/ui_gaps_test.dart` (including the narrow-screen
 menu, where a link that exists on desktop was missing).
 
-### There is deliberately no admin role
+### Admin is narrow and audited
 
-The project plan defines **exactly three roles**, and the system enforces
-nothing else. There is no administrator, moderator or back-office account
-that can see every user, edit other people's gigs, or override a business
-rule.
+The **admin** is a seeded back-office account, not a public sign-up role. It
+handles four jobs: payments, monetization, users and the audit trail.
 
-That is a design decision, not an omission:
+It does **not** act as a musician, client or recruiter. It cannot post gigs,
+apply, invite or edit someone else's content, and it never sees or sets a
+password. Suspension requires a reason, an admin cannot suspend themselves or
+the last active admin, and every money, suspension and configuration change
+writes an append-only audit row.
 
-- **It keeps the permission model honest.** Every rule in the system is
-  enforced against a *role*, and the rules are what the project is actually
-  demonstrating — only the gig owner accepts, only musicians apply, reviews
-  only after completion, one account cannot touch another's photo. An admin
-  that could bypass all of them would hide exactly what the project sets out
-  to prove.
-- **It matches the domain.** A gig marketplace has two parties to a gig, and
-  a third party (the recruiter) who introduces them. There is no natural
-  "platform operator" role in that model.
-- **It removes the privacy question.** With no account that can read
-  everyone's data, there is no back-office access to justify, which is why
-  the project does not need a Data Privacy Act review at prototype stage.
-
-If a moderator is ever genuinely needed, the honest way to add one is a new
-role with its own narrowly-scoped permissions — not an account that can do
-everything.
-
-**What fills the "admin" need in practice:** the **client** dashboard (your
-gigs, your applicants, your decisions) and the **recruiter** dashboard (your
-invites, their responses). To reset the demo data, run
-`python -m app.seed --force` in `backend/` — that is a database-level
-operation, not a web screen.
+All admin routes are guarded by `require_roles("admin")` on the server. The
+full route list, payment-queue rules and safety rules are in
+`docs/admin-operations.md`. To reset demo data, run
+`python -m app.seed --force` in `backend/` — that stays a command-line task.
 
 ## The core loop
 
@@ -178,7 +177,7 @@ copy .env.example .env
 ```powershell
 alembic upgrade head
 python -m app.seed
-# Seed: 8 musicians, 2 clients, 2 recruiters, 6 gigs, applications, invites, reviews
+# Seed: 8 musicians, 2 clients, 2 recruiters, 6 gigs, applications, invites, reviews, 3 recruitment placements
 ```
 Reseed from scratch at any time: `python -m app.seed --force`
 
@@ -223,8 +222,13 @@ Or just run `run_backend.cmd` and `run_frontend.cmd` from the project root.
 | `club@cebubeats.ph` | client | Cebu Beats Club |
 | `star@label.ph` | recruiter | Star Label PH |
 | `opm@records.ph` | recruiter | OPM Records |
+| `admin@musika.ph` | admin | Musika Admin |
 
 Sign-up also works: **Sign up** picks musician/client/recruiter and logs you in.
+The admin account is seeded only; it is not offered on the public sign-up form.
+The admin lands on **Overview** at `/admin`, with Payments, Users, Recruitment,
+Monetization and the Audit log in the sidebar. Phase 3 remains the only revenue
+feature that can be switched on in this prototype.
 
 ---
 
@@ -235,7 +239,7 @@ Sign-up also works: **Sign up** picks musician/client/recruiter and logs you in.
 cd backend
 .venv\Scripts\activate
 pytest -q
-# Expected: 82 passed
+# Expected: 104 passed
 ```
 
 > The test suite always runs against the dedicated **`musika_test`** database —
@@ -255,7 +259,7 @@ python scripts/feature_audit.py
 cd ..\frontend
 flutter analyze
 flutter test
-# Expected: No issues found; 169 passed
+# Expected: No issues found; 205 passed
 
 # Optional: regenerate the visual baselines (home, inner pages, dashboards, auth)
 flutter test tool/render_preview.dart tool/render_pages.dart tool/render_dashboard.dart tool/render_auth_pages.dart tool/render_profile.dart --update-goldens
@@ -319,6 +323,7 @@ flutter run -d chrome --no-pub --web-port 3000 --dart-define=API_BASE_URL=http:/
 | `frontend/assets/fonts/` | Inter variable font (bundled — no CDN dependency) |
 | `frontend/tool/` | Visual-regression renderer — see `docs/design-system.md` |
 | `docs/` | `system-plan.md`, `diagrams.md`, `manual-test-cases.md`, `test-report.md`, `user-manual.md`, `design-system.md`, `academic-use-notice.md`, `lean-canvas.md`, `business-model.md`, `openapi.json` |
+| `Technopreneurship/` | Course-ready prototype pack: brief, demo script, Business Model Canvas, validation plan, financial model, pitch outline and one-page summary |
 | `docs/usability/` | The complete usability test kit: plan, task scripts, consent form, note sheet, SUS form, results templates |
 | `docs/future-work/` | Deployment and launch work that is **not** part of this project |
 | `old files/` | **Prototype v1 (archived)** - the original Flask prototype, kept as evidence of the first iteration |
@@ -422,6 +427,7 @@ limiter · legal review for the Data Privacy Act · native mobile apps.
 | `docs/lean-canvas.md` | Background business concept (hypothetical — not implemented) |
 | `docs/business-model.md` | Business model & pricing (hypothetical — not implemented) |
 | `docs/system-plan.md` | The whole system plan: scope, roles, architecture, tests, and revenue model |
+| `Technopreneurship/` | Course-ready prototype pack: brief, demo script, Business Model Canvas, validation plan, financial model, pitch outline and one-page summary |
 | `docs/future-work/deploy.md` | Deployment and launch work that is out of scope |
 | `docs/openapi.json` | Generated OpenAPI specification |
 

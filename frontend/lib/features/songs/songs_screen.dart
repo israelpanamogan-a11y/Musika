@@ -153,7 +153,7 @@ class _SongGrid extends StatelessWidget {
         // A square card is the artwork plus the text block and the padding,
         // so its height follows the column width rather than a fixed number.
         final cellWidth = (c.maxWidth - (columns - 1) * 16) / columns;
-        final extent = square ? cellWidth + 82 : artworkHeight! + 126;
+        final extent = square ? cellWidth + 114 : artworkHeight! + 142;
 
         return GridView.builder(
           shrinkWrap: true,

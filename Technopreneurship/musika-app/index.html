@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>Musika — Musician</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070A08;
+    --surface:#0F1511;
+    --card:#141B16;
+    --card-soft:#1A231D;
+    --border:#26352C;
+    --text:#F4F7F4;
+    --muted:#9BA8A0;
+    --muted-2:#6E7E74;
+    --accent:#00E59F;
+    --accent-soft:#082D23;
+    --accent-ink:#042B20;
+    --warning:#F5C26B;
+    --danger:#FF9296;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    background:
+      radial-gradient(900px 700px at 22% 8%, rgba(0,229,159,.12), transparent 60%),
+      radial-gradient(800px 600px at 85% 90%, rgba(0,229,159,.07), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100dvh;
+    padding:28px;
+    overflow:hidden;
+  }
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  input{font:inherit}
+  .stage{position:relative;display:flex;align-items:center;justify-content:center}
+  .stage::before{
+    content:"";position:absolute;inset:-60px;border-radius:80px;
+    background:radial-gradient(closest-side, rgba(0,229,159,.10), transparent 75%);
+    filter:blur(20px);pointer-events:none;
+  }
+  .phone{
+    position:relative;
+    width:390px;height:844px;
+    background:var(--bg);
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:42px;
+    box-shadow:0 40px 100px rgba(0,0,0,.65), 0 0 0 8px rgba(255,255,255,.02);
+    overflow:hidden;
+    display:flex;flex-direction:column;
+    isolation:isolate;
+  }
+  .statusbar{
+    height:44px;flex:0 0 44px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 26px;
+    font-size:12px;font-weight:700;letter-spacing:.2px;
+    color:var(--text);
+  }
+  .status-right{display:flex;align-items:center;gap:6px;opacity:.9}
+  .status-right svg{display:block}
+  .topbar{
+    height:46px;flex:0 0 46px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 20px;
+  }
+  .brand{font-size:21px;font-weight:800;letter-spacing:-.7px;line-height:1}
+  .brand span{color:var(--accent)}
+  .top-actions{display:flex;align-items:center;gap:12px}
+  .icon-btn{
+    width:32px;height:32px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted);
+    transition:background .2s, color .2s, transform .15s;
+  }
+  .icon-btn:hover{color:var(--text);background:var(--card)}
+  .icon-btn:active{transform:scale(.92)}
+  .avatar{
+    width:30px;height:30px;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;
+    font-size:10px;font-weight:700;letter-spacing:.3px;
+    border:1px solid rgba(0,229,159,.28);
+  }
+  .main{
+    flex:1 1 auto;
+    overflow-y:auto;
+    overflow-x:hidden;
+    padding:8px 20px 26px;
+    scrollbar-width:none;
+  }
+  .main::-webkit-scrollbar{display:none}
+  .view{animation:viewIn .24s cubic-bezier(.22,1,.36,1) both}
+  @keyframes viewIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+  h1,h2,h3,p{margin:0}
+  .h1{font-size:30px;line-height:1.12;font-weight:800;letter-spacing:-1.2px}
+  .sub{font-size:13px;line-height:1.5;color:var(--muted);margin-top:6px}
+  .section-head{
+    display:flex;align-items:center;justify-content:space-between;
+    margin:20px 0 10px;
+  }
+  .section-head h2{font-size:15px;font-weight:700;letter-spacing:-.2px}
+  .link{
+    font-size:11px;font-weight:600;color:var(--accent);
+    padding:4px 0;transition:opacity .2s;
+  }
+  .link:hover{opacity:.75}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+  .stat{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:13px;padding:11px 12px;
+    transition:transform .18s, border-color .18s;
+  }
+  .stat:hover{transform:translateY(-2px);border-color:rgba(0,229,159,.3)}
+  .stat b{display:block;font-size:18px;letter-spacing:-.4px;font-weight:800}
+  .stat span{display:block;font-size:10px;color:var(--muted);margin-top:2px}
+  .next-gig{
+    margin-top:14px;
+    display:flex;gap:12px;align-items:center;
+    padding:15px;
+    border-radius:16px;
+    background:linear-gradient(145deg, rgba(0,229,159,.14), rgba(0,229,159,.04));
+    border:1px solid rgba(0,229,159,.34);
+    position:relative;overflow:hidden;
+  }
+  .next-gig::after{
+    content:"";position:absolute;width:120px;height:120px;right:-50px;top:-60px;
+    background:radial-gradient(closest-side, rgba(0,229,159,.25), transparent);
+    pointer-events:none;
+  }
+  .date-box{
+    flex:0 0 52px;height:64px;border-radius:12px;
+    background:var(--accent);color:var(--accent-ink);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    box-shadow:0 8px 20px rgba(0,229,159,.22);
+  }
+  .date-box small{font-size:9px;font-weight:700;letter-spacing:1.4px}
+  .date-box b{font-size:22px;line-height:1;letter-spacing:-1px;margin-top:2px}
+  .next-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .eyebrow{font-size:9px;font-weight:700;letter-spacing:1.1px;color:var(--accent)}
+  .next-info b{font-size:13.5px;letter-spacing:-.2px}
+  .next-info span{font-size:10.5px;color:var(--muted)}
+  .next-info em{font-size:11px;font-style:normal;font-weight:600;color:var(--text)}
+  .pill{
+    display:inline-flex;align-items:center;gap:4px;
+    padding:4px 9px;border-radius:999px;
+    font-size:9.5px;font-weight:700;letter-spacing:.2px;
+    white-space:nowrap;border:1px solid transparent;
+  }
+  .pill.mint{background:var(--accent-soft);color:var(--accent);border-color:rgba(0,229,159,.32)}
+  .pill.warn{background:#221B0E;color:var(--warning);border-color:rgba(245,194,107,.32)}
+  .pill.neutral{background:var(--card-soft);color:var(--muted);border-color:var(--border)}
+  .pill.solid{background:var(--accent);color:var(--accent-ink)}
+  .app-row{
+    display:flex;align-items:center;gap:10px;
+    background:var(--card);border:1px solid var(--border);
+    border-radius:14px;padding:12px;
+    margin-bottom:8px;
+    transition:transform .18s, border-color .18s, background .18s;
+    width:100%;text-align:left;
+  }
+  .app-row:hover{transform:translateY(-1px);border-color:#31443A;background:#161E18}
+  .app-row:active{transform:scale(.995)}
+  .app-row .grow{flex:1;min-width:0}
+  .app-row b{display:block;font-size:12.5px;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app-row span{display:block;font-size:10px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gig-card{
+    display:flex;align-items:center;gap:11px;
+    background:var(--card);border:1px solid var(--border);
+    border-radius:14px;padding:12px;
+    margin-bottom:9px;width:100%;text-align:left;
+    transition:transform .18s, border-color .18s, background .18s;
+  }
+  .gig-card:hover{transform:translateY(-1px);border-color:#31443A;background:#161E18}
+  .gig-card:active{transform:scale(.995)}
+  .gig-art{
+    flex:0 0 42px;width:42px;height:42px;border-radius:12px;
+    background:var(--accent-soft);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .gig-info{flex:1;min-width:0}
+  .gig-info b{display:block;font-size:12.5px;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gig-info span{display:block;font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gig-info em{display:block;font-style:normal;font-size:10px;font-weight:600;color:var(--accent);margin-top:4px}
+  .save{
+    flex:0 0 34px;width:34px;height:34px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted-2);background:transparent;
+    transition:background .2s,color .2s,transform .2s;
+  }
+  .save:hover{background:var(--card-soft);color:var(--muted)}
+  .save.saved{color:var(--accent);background:var(--accent-soft)}
+  .save:active{transform:scale(.86)}
+  .save svg{transition:transform .2s}
+  .save.saved svg{transform:scale(1.08)}
+  .chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px;margin:14px 0 2px}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:0 0 auto;
+    padding:7px 12px;border-radius:999px;
+    background:var(--surface);border:1px solid var(--border);
+    color:var(--muted);font-size:10.5px;font-weight:600;
+    transition:background .2s,color .2s,border-color .2s,transform .16s;
+  }
+  .chip:hover{border-color:#395044;color:var(--text)}
+  .chip:active{transform:scale(.95)}
+  .chip.active{background:var(--accent-soft);border-color:rgba(0,229,159,.45);color:var(--accent)}
+  .searchbox{
+    display:flex;align-items:center;gap:10px;
+    height:46px;border-radius:13px;padding:0 14px;
+    background:var(--surface);border:1px solid var(--border);
+    margin-top:14px;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .searchbox:focus-within{border-color:rgba(0,229,159,.5);box-shadow:0 0 0 3px rgba(0,229,159,.08)}
+  .searchbox svg{color:var(--muted);flex:0 0 auto}
+  .searchbox input{
+    flex:1;background:none;border:none;outline:none;
+    color:var(--text);font-size:12.5px;min-width:0;
+  }
+  .searchbox input::placeholder{color:var(--muted-2)}
+  .list-row{
+    display:flex;align-items:center;gap:11px;
+    width:100%;text-align:left;
+    background:var(--card);border:1px solid var(--border);border-radius:14px;
+    padding:11px 12px;margin-bottom:8px;
+    transition:transform .18s,border-color .18s,background .18s;
+  }
+  .list-row:hover{transform:translateY(-1px);border-color:#31443A;background:#161E18}
+  .mini-avatar{
+    flex:0 0 38px;width:38px;height:38px;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;
+    font-size:10px;font-weight:700;letter-spacing:.3px;
+  }
+  .mini-avatar.venue{border-radius:12px}
+  .list-row .grow{flex:1;min-width:0}
+  .list-row b{display:block;font-size:12.5px;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .list-row span{display:block;font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chev{color:var(--muted-2);flex:0 0 auto;transition:transform .2s,color .2s}
+  .list-row:hover .chev{transform:translateX(2px);color:var(--accent)}
+  .tip{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:12px;padding:11px 12px;
+    font-size:10.5px;line-height:1.5;color:var(--muted);
+    margin-top:12px;
+  }
+  .tip b{color:var(--accent);font-weight:700}
+  .profile-head{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:8px}
+  .big-avatar{
+    width:76px;height:76px;border-radius:50%;
+    background:var(--accent-soft);border:1px solid rgba(0,229,159,.35);
+    color:var(--accent);display:flex;align-items:center;justify-content:center;
+    font-size:26px;font-weight:800;letter-spacing:-.5px;
+    margin-bottom:12px;
+    box-shadow:0 10px 30px rgba(0,229,159,.1);
+  }
+  .profile-head h1{font-size:25px;font-weight:800;letter-spacing:-.9px}
+  .profile-head p{font-size:11.5px;color:var(--muted);margin-top:3px}
+  .about-label{font-size:9px;font-weight:700;letter-spacing:1.2px;color:var(--muted-2);margin-top:16px}
+  .about-text{font-size:12.5px;line-height:1.55;color:var(--muted);margin-top:5px}
+  .row-link{
+    display:flex;align-items:center;justify-content:space-between;
+    width:100%;text-align:left;
+    padding:13px 12px;border-radius:11px;
+    background:var(--card);border:1px solid var(--border);
+    margin-top:8px;
+    transition:background .18s,border-color .18s;
+  }
+  .row-link:hover{background:#161E18;border-color:#31443A}
+  .row-link span{font-size:12px;font-weight:500}
+  .row-link em{font-style:normal;font-size:10.5px;color:var(--accent)}
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;height:46px;border-radius:13px;
+    font-size:12.5px;font-weight:700;letter-spacing:.1px;
+    transition:transform .16s,filter .2s,background .2s,border-color .2s;
+  }
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--accent);color:var(--accent-ink)}
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.secondary{background:transparent;border:1px solid var(--border);color:var(--text)}
+  .btn.secondary:hover{border-color:#3A5246}
+  .btn.block{margin-top:14px}
+  .tabbar{
+    flex:0 0 74px;height:74px;
+    display:grid;grid-template-columns:repeat(5,1fr);
+    align-items:start;
+    padding:7px 8px 8px;
+    background:rgba(15,21,17,.94);
+    border-top:1px solid var(--border);
+    backdrop-filter:blur(14px);
+    position:relative;z-index:20;
+  }
+  .tab{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding-top:5px;color:var(--muted-2);
+    transition:color .2s;
+  }
+  .tab .icon-wrap{
+    width:38px;height:27px;border-radius:9px;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .22s,transform .18s;
+  }
+  .tab span{font-size:9px;font-weight:600;letter-spacing:.1px;transition:color .2s}
+  .tab:hover{color:var(--muted)}
+  .tab:active .icon-wrap{transform:scale(.9)}
+  .tab.active{color:var(--accent)}
+  .tab.active .icon-wrap{background:var(--accent-soft)}
+  .sheet-layer{
+    position:absolute;inset:0;z-index:60;
+    pointer-events:none;
+  }
+  .sheet-backdrop{
+    position:absolute;inset:0;
+    background:rgba(0,0,0,.58);
+    opacity:0;transition:opacity .26s ease;
+    backdrop-filter:blur(2px);
+  }
+  .sheet{
+    position:absolute;left:0;right:0;bottom:0;
+    max-height:84%;
+    background:var(--surface);
+    border-top-left-radius:26px;border-top-right-radius:26px;
+    border:1px solid var(--border);border-bottom:none;
+    padding:10px 20px 24px;
+    transform:translateY(104%);
+    transition:transform .34s cubic-bezier(.22,1,.36,1);
+    overflow-y:auto;
+    scrollbar-width:none;
+    box-shadow:0 -20px 60px rgba(0,0,0,.4);
+  }
+  .sheet::-webkit-scrollbar{display:none}
+  .sheet-layer.open{pointer-events:auto}
+  .sheet-layer.open .sheet-backdrop{opacity:1}
+  .sheet-layer.open .sheet{transform:translateY(0)}
+  .grab{width:38px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 16px}
+  .sheet h2{font-size:21px;font-weight:800;letter-spacing:-.7px;line-height:1.2}
+  .sheet .meta{font-size:11px;color:var(--muted);margin-top:5px}
+  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .fact{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px}
+  .fact small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.9px;color:var(--muted-2)}
+  .fact b{display:block;font-size:12.5px;margin-top:4px;letter-spacing:-.2px}
+  .sheet p.desc{font-size:12.5px;line-height:1.6;color:var(--muted);margin-top:14px}
+  .sheet-note{
+    margin-top:12px;padding:10px 11px;border-radius:10px;
+    background:var(--card);border:1px solid var(--border);
+    font-size:10px;line-height:1.5;color:var(--muted);
+  }
+  .sheet-note b{color:var(--accent);font-weight:700}
+  .success{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 0 4px;animation:viewIn .3s ease both}
+  .check-ring{
+    width:72px;height:72px;border-radius:50%;
+    background:var(--accent-soft);border:1px solid rgba(0,229,159,.4);
+    display:flex;align-items:center;justify-content:center;color:var(--accent);
+    margin-bottom:14px;
+  }
+  .success h2{font-size:22px}
+  .success p{font-size:12px;line-height:1.55;color:var(--muted);margin-top:6px;max-width:280px}
+  .success .ref{font-size:10px;font-weight:600;color:var(--accent);margin-top:10px}
+  .toast{
+    position:absolute;left:50%;bottom:88px;z-index:80;
+    transform:translate(-50%,10px);
+    background:#1C2720;border:1px solid #31443A;color:var(--text);
+    padding:10px 14px;border-radius:10px;
+    font-size:11px;font-weight:500;
+    opacity:0;pointer-events:none;
+    transition:opacity .2s,transform .24s;
+    white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.4);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:480px){
+    body{padding:0;background:var(--bg)}
+    .stage,.stage::before{display:contents}
+    .phone{width:100vw;height:100dvh;border-radius:0;border:none;box-shadow:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="statusbar">
+      <span>9:41</span>
+      <span class="status-right">
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="none"><rect x="0" y="6" width="2.5" height="5" rx=".8" fill="currentColor"/><rect x="4" y="4" width="2.5" height="7" rx=".8" fill="currentColor"/><rect x="8" y="2" width="2.5" height="9" rx=".8" fill="currentColor"/><rect x="12" y="0" width="2.5" height="11" rx=".8" fill="currentColor"/></svg>
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="none"><path d="M1 3.6C3.8 1 11.2 1 14 3.6M3.3 6c2-1.8 6.4-1.8 8.4 0M5.9 8.4c.9-.8 2.3-.8 3.2 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="7.5" cy="10" r="1" fill="currentColor"/></svg>
+        <svg width="23" height="11" viewBox="0 0 23 11" fill="none"><rect x=".7" y=".7" width="19" height="9.6" rx="2.6" stroke="currentColor" stroke-opacity=".5" stroke-width="1.2"/><rect x="2.4" y="2.4" width="13.5" height="6.2" rx="1.4" fill="currentColor"/><path d="M21.4 3.4v4.2c.9-.3 1.4-1 1.4-2.1s-.5-1.8-1.4-2.1Z" fill="currentColor" fill-opacity=".5"/></svg>
+      </span>
+    </div>
+
+    <header class="topbar">
+      <button class="brand" data-tab="dashboard" aria-label="Musika home">musika<span>.</span></button>
+      <div class="top-actions">
+        <button class="icon-btn" data-toast="You're all caught up." aria-label="Notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 9a6 6 0 0 1 12 0c0 7 2 8 2 8H4s2-1 2-8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+        <button class="avatar" data-tab="profile" aria-label="Open profile">LA</button>
+      </div>
+    </header>
+
+    <main class="main" id="main"><div class="view" id="view"></div></main>
+
+    <nav class="tabbar" aria-label="Primary">
+      <button class="tab" data-tab="dashboard" aria-selected="true"></button>
+      <button class="tab" data-tab="gigs" aria-selected="false"></button>
+      <button class="tab" data-tab="search" aria-selected="false"></button>
+      <button class="tab" data-tab="applications" aria-selected="false"></button>
+      <button class="tab" data-tab="profile" aria-selected="false"></button>
+    </nav>
+
+    <div class="sheet-layer" id="sheetLayer" aria-hidden="true">
+      <div class="sheet-backdrop" data-close-sheet></div>
+      <section class="sheet" role="dialog" aria-modal="true" aria-label="Gig details">
+        <div class="grab"></div>
+        <div id="sheetBody"></div>
+      </section>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+</div>
+
+<script>
+const el = (s, r=document) => r.querySelector(s);
+const main = el('#main');
+const view = el('#view');
+const phone = el('#phone');
+const sheetLayer = el('#sheetLayer');
+const sheetBody = el('#sheetBody');
+const toastEl = el('#toast');
+
+const i = {
+  dashboard:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="6" height="6" rx="1.3" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="4" width="6" height="6" rx="1.3" stroke="currentColor" stroke-width="1.7"/><rect x="4" y="14" width="6" height="6" rx="1.3" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="14" width="6" height="6" rx="1.3" stroke="currentColor" stroke-width="1.7"/></svg>',
+  gigs:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M9 18V6l10-2v12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" stroke="currentColor" stroke-width="1.8"/><circle cx="16.5" cy="16" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>',
+  search:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m16.2 16.2 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  applications:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M7 3h7l4 4v14H7V3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v5h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  profile:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c.8-4 3.4-6 7-6s6.2 2 7 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  music:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 18V6l10-2v12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" stroke="currentColor" stroke-width="1.8"/><circle cx="16.5" cy="16" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>',
+  bell:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 9a6 6 0 0 1 12 0c0 7 2 8 2 8H4s2-1 2-8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  chev:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  heart:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  check:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="m5 13 4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pin:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 21s6-5.5 6-10a6 6 0 1 0-12 0c0 4.5 6 10 6 10Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="11" r="2.2" stroke="currentColor" stroke-width="1.7"/></svg>'
+};
+
+const gigs = [
+  {id:'g1',title:'Friday Night Acoustic Set',venue:'Sunset Bar',city:'Makati',date:'Fri, Dec 12',fee:'₱5,000',genre:'Acoustic',desc:'Two-hour acoustic set for a cozy Friday crowd. PA provided. Original songs welcome.'},
+  {id:'g2',title:'Wedding Reception Band',venue:'C2 Events',city:'Cebu',date:'Sat, Dec 20',fee:'₱15,000',genre:'Band',desc:'Garden wedding reception. One 45-minute set, soundcheck at 3 PM. Own instruments.'},
+  {id:'g3',title:'Wednesday Jazz Lounge',venue:'Cebu Beats Club',city:'Cebu',date:'Wed, Dec 17',fee:'₱6,000',genre:'Jazz',desc:'Chill jazz set for a midweek lounge crowd. Keys and double bass provided.'},
+  {id:'g4',title:'Session Vocalist for Recording',venue:'Sunset Bar Studio',city:'Quezon City',date:'Tue, Dec 16',fee:'₱8,000',genre:'Pop',desc:'Studio session for a two-track demo. Three hours, own transport.'}
+];
+
+const musicians = [
+  {ini:'LA',name:'Luna Acoustic',meta:'Vocalist · Acoustic / Pop · Manila'},
+  {ini:'DK',name:'DJ Kiko Beats',meta:'DJ · EDM / Hip-hop · Cebu'},
+  {ini:'AS',name:'Aria Santos',meta:'Vocalist · Soul / R&B · Manila'}
+];
+
+const venues = [
+  {ini:'SB',name:'Sunset Bar',meta:'Makati · 2 open gigs'},
+  {ini:'CB',name:'Cebu Beats Club',meta:'Cebu · 1 open gig'}
+];
+
+const applications = [
+  {title:'Friday Night Acoustic Set',meta:'Sunset Bar · applied 2d ago',status:'Shortlisted',tone:'mint',id:'g1'},
+  {title:'Wednesday Jazz Lounge',meta:'Cebu Beats Club · applied 4d ago',status:'Applied',tone:'neutral',id:'g3'},
+  {title:'Session Vocalist for Recording',meta:'Sunset Bar Studio · applied 5d ago',status:'In review',tone:'warn',id:'g4'},
+  {title:'Wedding Reception Band',meta:'C2 Events · applied 1w ago',status:'Booked',tone:'solid',id:'g2'}
+];
+
+const saved = new Set();
+let current = 'dashboard';
+
+function navTemplate(){
+  const tabs = [
+    ['dashboard','Dashboard',i.dashboard],
+    ['gigs','Gigs',i.gigs],
+    ['search','Search',i.search],
+    ['applications','Applications',i.applications],
+    ['profile','Profile',i.profile]
+  ];
+  document.querySelectorAll('.tab').forEach((btn, idx) => {
+    const [key,label,icon] = tabs[idx];
+    btn.dataset.tab = key;
+    btn.innerHTML = '<span class="icon-wrap">'+icon+'</span><span>'+label+'</span>';
+    btn.setAttribute('aria-label', label);
+  });
+}
+
+function pill(text, tone='mint'){
+  return '<span class="pill '+tone+'">'+text+'</span>';
+}
+
+function gigCard(g){
+  const isSaved = saved.has(g.id);
+  return '<button class="gig-card" data-gig="'+g.id+'" aria-label="Open '+g.title+'">'
+    + '<span class="gig-art">'+i.music+'</span>'
+    + '<span class="gig-info"><b>'+g.title+'</b><span>'+g.venue+' · '+g.city+' · '+g.date+'</span><em>Open · '+g.fee+'</em></span>'
+    + '<span class="save '+(isSaved?'saved':'')+'" data-save="'+g.id+'" role="button" aria-label="Save gig" tabindex="0">'+i.heart+'</span>'
+    + '</button>';
+}
+
+function appRow(a){
+  return '<button class="app-row" data-gig="'+a.id+'">'
+    + '<span class="grow"><b>'+a.title+'</b><span>'+a.meta+'</span></span>'
+    + pill(a.status, a.tone)
+    + '</button>';
+}
+
+function views(){
+  return {
+    dashboard: '<div class="view">'
+      + '<h1 class="h1">Hi, Luna.</h1>'
+      + '<p class="sub">Here’s your gig pipeline for December.</p>'
+      + '<div class="stats">'
+      + '<div class="stat"><b>4</b><span>Applied</span></div>'
+      + '<div class="stat"><b>2</b><span>Invites</span></div>'
+      + '<div class="stat"><b>1</b><span>Booked</span></div>'
+      + '</div>'
+      + '<div class="next-gig">'
+      + '<div class="date-box"><small>DEC</small><b>12</b></div>'
+      + '<div class="next-info"><span class="eyebrow">NEXT GIG · CONFIRMED</span><b>Friday Night Acoustic Set</b><span>Sunset Bar · Makati · 8:00 PM</span><em>₱5,000 agreed</em></div>'
+      + '</div>'
+      + '<div class="section-head"><h2>Your applications</h2><button class="link" data-tab="applications">See all</button></div>'
+      + appRow(applications[0]) + appRow(applications[1])
+      + '<div class="section-head"><h2>Recommended for you</h2><button class="link" data-tab="gigs">See all</button></div>'
+      + gigCard(gigs[1])
+      + '</div>',
+
+    gigs: '<div class="view">'
+      + '<h1 class="h1">Find gigs</h1>'
+      + '<p class="sub">Open opportunities across the Philippines.</p>'
+      + '<div class="searchbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m16.2 16.2 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input placeholder="Search by genre, venue or city…" aria-label="Search gigs"></div>'
+      + '<div class="chips" data-group="gig-filter">'
+      + '<button class="chip active">All</button><button class="chip">Acoustic</button><button class="chip">Band</button><button class="chip">Jazz</button><button class="chip">DJ</button>'
+      + '</div>'
+      + gigs.map(gigCard).join('')
+      + '<div class="section-head"><h2>Featured musicians</h2><button class="link" data-tab="search">See all</button></div>'
+      + '<div class="chips" data-group="featured">'
+      + musicians.slice(0,2).map(m => '<button class="chip">'+m.name+'</button>').join('')
+      + '</div>'
+      + '</div>',
+
+    search: '<div class="view">'
+      + '<h1 class="h1">Search</h1>'
+      + '<p class="sub">Find musicians, venues and open gigs.</p>'
+      + '<div class="searchbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m16.2 16.2 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input placeholder="Search musicians, venues, genres…" aria-label="Search"></div>'
+      + '<div class="chips" data-group="search-filter"><button class="chip active">All</button><button class="chip">Musicians</button><button class="chip">Venues</button><button class="chip">Gigs</button></div>'
+      + '<div class="about-label" style="margin-top:14px">POPULAR GENRES</div>'
+      + '<div class="chips" data-group="genres" style="margin-top:8px"><button class="chip">Acoustic</button><button class="chip">OPM</button><button class="chip">Jazz</button><button class="chip">DJ</button></div>'
+      + '<div class="section-head"><h2>Musicians near you</h2><span class="link">See all</span></div>'
+      + musicians.map(m => '<button class="list-row" data-tab="profile"><span class="mini-avatar">'+m.ini+'</span><span class="grow"><b>'+m.name+'</b><span>'+m.meta+'</span></span><span class="chev">'+i.chev+'</span></button>').join('')
+      + '<div class="section-head"><h2>Venues hiring</h2><span class="link">See all</span></div>'
+      + venues.map(v => '<button class="list-row" data-toast="'+v.name+' — venue page is not part of this demo."><span class="mini-avatar venue">'+v.ini+'</span><span class="grow"><b>'+v.name+'</b><span>'+v.meta+'</span></span><span class="chev">'+i.chev+'</span></button>').join('')
+      + '</div>',
+
+    applications: '<div class="view">'
+      + '<h1 class="h1">Applications</h1>'
+      + '<p class="sub">4 active · 1 booked · 2 shortlisted</p>'
+      + '<div class="chips" data-group="app-filter" style="margin-top:14px"><button class="chip active">All 4</button><button class="chip">Shortlisted</button><button class="chip">Declined</button></div>'
+      + applications.map(appRow).join('')
+      + '<div class="tip"><b>Tip.</b> Shortlisted gigs usually reply within 2–3 days. Keep your calendar updated.</div>'
+      + '</div>',
+
+    profile: '<div class="view">'
+      + '<div class="profile-head">'
+      + '<div class="big-avatar">LA</div>'
+      + '<h1>Luna Acoustic</h1><p>Vocalist · Acoustic / Pop · Manila</p>'
+      + '</div>'
+      + '<div class="chips" data-group="profile-tags" style="margin-top:14px"><button class="chip active">Acoustic</button><button class="chip">Pop</button><button class="chip active">Available</button></div>'
+      + '<div class="stats" style="margin-top:14px"><div class="stat"><b>4.9</b><span>Rating</span></div><div class="stat"><b>12</b><span>Reviews</span></div><div class="stat"><b>₱3,000</b><span>Rate from</span></div></div>'
+      + '<div class="about-label">ABOUT</div>'
+      + '<p class="about-text">Acoustic covers and original OPM. Regular sets in Manila cafes, weddings and corporate events.</p>'
+      + '<button class="row-link" data-toast="Portfolio link copied."><span>Portfolio</span><em>youtube.com/@musika-demo</em></button>'
+      + '<button class="btn primary block" data-toast="Profile editing is coming soon.">Edit profile</button>'
+      + '<div class="about-label">ACCOUNT</div>'
+      + '<button class="row-link" data-toast="Availability settings are coming soon."><span>Availability & rates</span><span class="chev">'+i.chev+'</span></button>'
+      + '<button class="row-link" data-toast="Payments are simulated in this prototype."><span>Payments & payouts</span><span class="chev">'+i.chev+'</span></button>'
+      + '</div>'
+  };
+}
+
+function render(tab){
+  current = tab;
+  const html = views()[tab] || views().dashboard;
+  main.innerHTML = html;
+  main.scrollTop = 0;
+  document.querySelectorAll('.tab').forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+}
+
+function setTab(tab){
+  if(!views()[tab]) return;
+  if(tab === current){ main.scrollTop = 0; return; }
+  render(tab);
+}
+
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastEl._t);
+  toastEl._t = setTimeout(()=>toastEl.classList.remove('show'), 2200);
+}
+
+function openGig(id){
+  const g = gigs.find(x=>x.id===id);
+  if(!g) return;
+  sheetBody.innerHTML = '<h2>'+g.title+'</h2>'
+    + '<div class="meta">'+g.venue+' · '+g.city+' · '+g.date+'</div>'
+    + '<div class="facts"><div class="fact"><small>BUDGET</small><b>'+g.fee+'</b></div><div class="fact"><small>STATUS</small><b>Open</b></div><div class="fact"><small>GENRE</small><b>'+g.genre+'</b></div></div>'
+    + '<p class="desc">'+g.desc+'</p>'
+    + '<div class="sheet-note"><b>No booking fee in Phase 1.</b> The venue pays the agreed gig fee directly.</div>'
+    + '<button class="btn primary block" data-apply="'+g.id+'">Apply now</button>'
+    + '<button class="btn secondary block" data-close-sheet>Save for later</button>';
+  sheetLayer.classList.add('open');
+  sheetLayer.setAttribute('aria-hidden','false');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeSheet(){
+  sheetLayer.classList.remove('open');
+  sheetLayer.setAttribute('aria-hidden','true');
+  document.body.style.overflow = '';
+}
+
+function applySuccess(id){
+  const g = gigs.find(x=>x.id===id);
+  sheetBody.innerHTML = '<div class="success">'
+    + '<div class="check-ring">'+i.check+'</div>'
+    + '<h2>Application sent</h2>'
+    + '<p>'+(g ? g.venue : 'The venue')+' has your application. You’ll get a notification when they respond.</p>'
+    + '<div class="ref">APP-1042 · '+(g ? g.title : 'Gig')+'</div>'
+    + '<button class="btn primary block" data-close-sheet style="margin-top:18px">Done</button>'
+    + '</div>';
+}
+
+document.addEventListener('click', (e) => {
+  const save = e.target.closest('[data-save]');
+  if(save){
+    e.preventDefault(); e.stopPropagation();
+    const id = save.dataset.save;
+    if(saved.has(id)) saved.delete(id); else saved.add(id);
+    save.classList.toggle('saved', saved.has(id));
+    return;
+  }
+  const tab = e.target.closest('[data-tab]');
+  if(tab){ e.preventDefault(); setTab(tab.dataset.tab); return; }
+  const gig = e.target.closest('[data-gig]');
+  if(gig){ e.preventDefault(); openGig(gig.dataset.gig); return; }
+  const apply = e.target.closest('[data-apply]');
+  if(apply){ e.preventDefault(); applySuccess(apply.dataset.apply); return; }
+  const close = e.target.closest('[data-close-sheet]');
+  if(close){ e.preventDefault(); closeSheet(); return; }
+  const chip = e.target.closest('.chip');
+  if(chip){
+    const group = chip.parentElement;
+    group.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    return;
+  }
+  const todo = e.target.closest('[data-toast]');
+  if(todo){ e.preventDefault(); toast(todo.dataset.toast); return; }
+});
+
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'Escape' && sheetLayer.classList.contains('open')) closeSheet();
+});
+
+function fitPhone(){
+  if(window.innerWidth <= 480){ phone.style.transform = ''; return; }
+  const scale = Math.min(1, (window.innerHeight - 48) / 844, (window.innerWidth - 40) / 390);
+  phone.style.transform = 'scale(' + scale + ')';
+}
+window.addEventListener('resize', fitPhone);
+fitPhone();
+navTemplate();
+render('dashboard');
+</script>
+</body>
+</html>

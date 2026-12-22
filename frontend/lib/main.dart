@@ -18,5 +18,5 @@ Future<void> main() async {
   } catch (_) {
     // In-memory fallback in TokenStorage covers tests / restricted contexts.
   }
-  runApp(const ProviderScope(child: MusikaApp()));
+  runApp(const ProviderScope(child: MusikaApp(showSplash: true)));
 }

@@ -108,7 +108,9 @@ class PageHead extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: EdgeInsets.only(right: c.maxWidth < 900 ? 110 : 190),
+                // Leave room for the full waveform plus a gap, so a long
+                // headline wraps before it can run into the wave.
+                padding: EdgeInsets.only(right: c.maxWidth < 900 ? 170 : 260),
                 child: text,
               ),
             ],

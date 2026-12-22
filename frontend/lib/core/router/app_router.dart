@@ -3,13 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../api/auth_state.dart';
+import '../theme/musika_theme.dart';
 import '../widgets/app_shell.dart';
+import '../../features/admin/admin_audit_screen.dart';
+import '../../features/admin/admin_monetization_screen.dart';
+import '../../features/admin/admin_overview_screen.dart';
+import '../../features/admin/admin_payments_screen.dart';
+import '../../features/admin/admin_recruitment_screen.dart';
+import '../../features/admin/admin_shell.dart';
+import '../../features/admin/admin_user_detail_screen.dart';
+import '../../features/admin/admin_users_screen.dart';
 import '../../features/applications/my_applications_screen.dart';
 import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
 import '../../features/auth/signup_screen.dart';
+import '../../features/bulk_search/bulk_search_home_screen.dart';
+import '../../features/bulk_search/bulk_search_session_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
+import '../../features/examples/musician_card_example.dart';
 import '../../features/gigs/gig_board_screen.dart';
 import '../../features/gigs/gig_detail_screen.dart';
 import '../../features/gigs/gig_form_screen.dart';
@@ -20,6 +32,7 @@ import '../../features/musicians/musicians_screen.dart';
 import '../../features/musicians/musician_detail_screen.dart';
 import '../../features/pricing/pricing_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/recruitment/recruitment_screen.dart';
 import '../../features/reviews/review_screen.dart';
 import '../../features/songs/songs_screen.dart';
 
@@ -66,11 +79,13 @@ Page<void> musikaTransitionPage(LocalKey key, Widget child) {
 
 bool _requiresAuth(String loc) =>
     loc.startsWith('/dashboard') ||
+    loc.startsWith('/recruitment') ||
     loc.startsWith('/applications/mine') ||
     loc.startsWith('/profile/me') ||
     loc.startsWith('/invites/mine') ||
     loc.startsWith('/gigs/mine') ||
     loc.startsWith('/gigs/new') ||
+    loc.startsWith('/bulk-search') ||
     loc.contains('/edit') ||
     // Only the venue and the booked musician may post a review; the server
     // checks that, but the form itself should not be open to anonymous users.
@@ -83,11 +98,24 @@ bool _requiresPoster(String loc) =>
 
 bool _requiresMusicianOrRecruiter(String loc) => loc.startsWith('/invites/mine');
 
+bool _requiresAdmin(String loc) => loc.startsWith('/admin');
+
+bool _requiresRecruiter(String loc) => loc.startsWith('/bulk-search');
+
 /// A fixed screen route whose body (and footer) plays the shared transition.
 GoRoute _screenRoute(String path, Widget screen) => GoRoute(
       path: path,
       pageBuilder: (_, state) =>
           musikaTransitionPage(state.pageKey, PageBody(child: screen)),
+    );
+
+/// Admin pages live inside [AdminShell], which owns scrolling and chrome.
+GoRoute _adminRoute(String path, Widget screen) => GoRoute(
+      path: path,
+      pageBuilder: (_, state) => musikaTransitionPage(
+        state.pageKey,
+        Material(color: Colors.transparent, child: screen),
+      ),
     );
 
 /// The application router, as a provider so it can be built from a
@@ -115,14 +143,78 @@ GoRouter appRouter(Ref ref) {
       final role = user?.role;
       final isLogin = loc == '/login' || loc == '/signup';
 
-      if (isLogin && user != null) return '/dashboard';
+      if (isLogin && user != null) {
+        return role == 'admin' ? '/admin' : '/dashboard';
+      }
       if (_requiresAuth(loc) && user == null) return '/login';
+      if (_requiresAdmin(loc) && role != 'admin') {
+        return user == null ? '/login' : '/dashboard';
+      }
+      if (role == 'admin' && loc.startsWith('/dashboard')) {
+        return '/admin';
+      }
       if (_requiresMusician(loc) && user != null && role != 'musician') return '/dashboard';
-      if (_requiresPoster(loc) && user != null && role != 'client' && role != 'recruiter') return '/dashboard';
+      if (_requiresRecruiter(loc) && role != 'recruiter') {
+        return user == null ? '/login' : '/dashboard';
+      }
+      if (_requiresPoster(loc) && user != null && role != 'client') return '/dashboard';
       if (_requiresMusicianOrRecruiter(loc) && user != null && role != 'musician' && role != 'recruiter') return '/dashboard';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/login',
+        pageBuilder: (_, state) => musikaTransitionPage(
+          state.pageKey,
+          Material(color: MusikaColors.bg, child: const LoginScreen()),
+        ),
+      ),
+      ShellRoute(
+        builder: (context, state, child) =>
+            AdminShell(location: state.uri.path, child: child),
+        routes: [
+          _adminRoute('/admin', const AdminOverviewScreen()),
+          GoRoute(
+            path: '/admin/payments',
+            pageBuilder: (_, state) => musikaTransitionPage(
+              state.pageKey,
+              Material(
+                color: Colors.transparent,
+                child: AdminPaymentsScreen(
+                  initialQuery: state.uri.queryParameters['q'],
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/users',
+            pageBuilder: (_, state) => musikaTransitionPage(
+              state.pageKey,
+              Material(
+                color: Colors.transparent,
+                child: AdminUsersScreen(
+                  initialQuery: state.uri.queryParameters['q'],
+                ),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/users/:id',
+            pageBuilder: (_, state) => musikaTransitionPage(
+              state.pageKey,
+              Material(
+                color: Colors.transparent,
+                child: AdminUserDetailScreen(
+                  userId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+          ),
+          _adminRoute('/admin/monetization', const AdminMonetizationScreen()),
+          _adminRoute('/admin/recruitment', const AdminRecruitmentScreen()),
+          _adminRoute('/admin/audit', const AdminAuditScreen()),
+        ],
+      ),
       ShellRoute(
         // Built once, so the header never re-enters the transition. The
         // child is the routed body, which is what animates.
@@ -130,7 +222,6 @@ GoRouter appRouter(Ref ref) {
             AppShell(location: state.uri.path, child: child),
         routes: [
           _screenRoute('/', const HomeScreen()),
-      _screenRoute('/login', const LoginScreen()),
       _screenRoute('/signup', const SignupScreen()),
       _screenRoute('/forgot-password', const ForgotPasswordScreen()),
       GoRoute(
@@ -145,9 +236,22 @@ GoRouter appRouter(Ref ref) {
             ),
           ),
           _screenRoute('/dashboard', const DashboardScreen()),
+          _screenRoute('/recruitment', const RecruitmentScreen()),
           _screenRoute('/gigs', const GigBoardScreen()),
           _screenRoute('/gigs/new', const GigFormScreen()),
           _screenRoute('/gigs/mine', const MyGigsScreen()),
+          _screenRoute('/bulk-search', const BulkSearchHomeScreen()),
+          GoRoute(
+            path: '/bulk-search/sessions/:id',
+            pageBuilder: (_, state) => musikaTransitionPage(
+              state.pageKey,
+              PageBody(
+                child: BulkSearchSessionScreen(
+                  sessionId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+          ),
           GoRoute(
             path: '/gigs/:id',
             pageBuilder: (_, state) => musikaTransitionPage(
@@ -169,6 +273,10 @@ GoRouter appRouter(Ref ref) {
           _screenRoute('/musicians', const MusiciansScreen()),
           _screenRoute('/songs', const SongsScreen()),
           _screenRoute('/pricing', const PricingScreen()),
+          _screenRoute(
+            '/examples/musician-card',
+            const MusicianCardExampleScreen(),
+          ),
           GoRoute(
             path: '/musicians/:id',
             pageBuilder: (_, state) => musikaTransitionPage(

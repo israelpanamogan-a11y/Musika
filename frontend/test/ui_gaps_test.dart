@@ -11,6 +11,7 @@ import 'package:musika/core/api/dio_client.dart';
 import 'package:musika/core/api/models.dart';
 import 'package:musika/core/theme/musika_theme.dart';
 import 'package:musika/core/widgets/app_shell.dart';
+import 'package:musika/core/widgets/filter_pill.dart';
 import 'package:musika/features/applications/my_applications_screen.dart';
 import 'package:musika/features/dashboard/dashboard_screen.dart';
 import 'package:musika/features/gigs/gig_board_screen.dart';
@@ -189,12 +190,17 @@ void main() {
     expect(find.text('My applications'), findsWidgets);
   });
 
-  testWidgets('a recruiter dashboard shows applicants and both actions', (tester) async {
+  testWidgets('a recruiter dashboard focuses on recruitment, not gig posting', (
+    tester,
+  ) async {
     await pumpApp(tester, const DashboardScreen(), role: 'recruiter');
-    expect(find.text('Applicants awaiting decision'), findsOneWidget);
+    expect(find.text('Recruitment requests'), findsOneWidget);
+    expect(find.text('Pending placements'), findsOneWidget);
     expect(find.widgetWithText(ElevatedButton, 'Upload photo'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Edit profile'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'Post a gig'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Open recruitment'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Post a gig'), findsNothing);
+    expect(find.text('Applicants awaiting decision'), findsNothing);
   });
 
   testWidgets('a completed application offers a direct Review action', (tester) async {
@@ -217,6 +223,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(last['query'].containsKey('status'), isFalse);
+  });
+
+  testWidgets('Open only is exclusive with All gigs', (tester) async {
+    await pumpApp(tester, const GigBoardScreen(), role: 'musician');
+
+    await tester.tap(find.byKey(const Key('open-only')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final all = tester.widget<FilterPill>(find.byKey(const Key('genre-all')));
+    final open = tester.widget<FilterPill>(find.byKey(const Key('open-only')));
+    expect(all.selected, isFalse);
+    expect(open.selected, isTrue);
   });
 
   testWidgets('View applicants on the dashboard opens My gigs', (tester) async {

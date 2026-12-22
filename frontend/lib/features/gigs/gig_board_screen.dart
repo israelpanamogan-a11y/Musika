@@ -288,9 +288,13 @@ class _GigBoardScreenState extends ConsumerState<GigBoardScreen> {
               FilterPill(
                 key: const Key('genre-all'),
                 label: 'All gigs',
-                selected: _genre.isEmpty,
+                // Only the one filter the user picked should look active.
+                selected: _genre.isEmpty && !_openOnly,
                 onTap: () {
-                  setState(() => _genre = '');
+                  setState(() {
+                    _genre = '';
+                    _openOnly = false;
+                  });
                   _offset = 0;
                   _reload();
                 },
@@ -301,7 +305,11 @@ class _GigBoardScreenState extends ConsumerState<GigBoardScreen> {
                   label: g,
                   selected: _genre == g,
                   onTap: () {
-                    setState(() => _genre = _genre == g ? '' : g);
+                    setState(() {
+                      _genre = _genre == g ? '' : g;
+                      // Picking a genre leaves the open-only shortcut.
+                      _openOnly = false;
+                    });
                     _offset = 0;
                     _reload();
                   },

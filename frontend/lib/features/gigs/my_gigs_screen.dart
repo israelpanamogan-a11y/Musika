@@ -1,4 +1,4 @@
-/// "My gigs" — the gigs a venue (or a recruiter) posted, and the tools to
+/// "My gigs" — the gigs a client/venue posted, and the tools to
 /// manage them: see the applicants, accept or reject, mark complete, cancel,
 /// or edit.
 library;
@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api/dio_client.dart';
 import '../../core/api/models.dart';
+import '../../core/config/pricing_config.dart';
 import '../../core/theme/musika_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/widgets/animated_results.dart';
@@ -172,10 +173,18 @@ class _MyGigCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = gig;
     final applicants = g.applicantCount == 1 ? 'applicant' : 'applicants';
+    final feeRate = g.bookingFeeRate ?? 0;
+    final feeEnabled = feeRate > 0 || (g.bookingFee ?? 0) > 0;
+    final feePercent = feeRate % 1 == 0
+        ? feeRate.toStringAsFixed(0)
+        : feeRate.toStringAsFixed(1);
+    final fee = g.bookingFee ?? bookingFee(g.budget, percent: feeRate);
     // One line of facts, the way the reference reads: place, money, people.
     final facts = [
       if (g.location.isNotEmpty) g.location,
-      formatPeso(g.budget),
+      feeEnabled
+          ? '${formatPeso(g.budget)} + ${formatPeso(fee)} ($feePercent%) fee'
+          : '${formatPeso(g.budget)} · no booking fee',
       g.applicantCount == 0 ? 'No applicants yet' : '${g.applicantCount} $applicants waiting',
     ].join(' · ');
 

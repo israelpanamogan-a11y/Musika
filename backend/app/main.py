@@ -6,7 +6,23 @@ from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.core.uploads import uploads_root
-from app.routers import applications, auth, dashboard, gigs, health, invites, musicians, photos, reviews
+from app.routers import (
+    admin,
+    admin_recruitment,
+    applications,
+    auth,
+    bulk_search,
+    dashboard,
+    gigs,
+    health,
+    invites,
+    membership,
+    monetization,
+    musicians,
+    photos,
+    recruitment,
+    reviews,
+)
 
 
 def _maybe_init_sentry() -> None:
@@ -31,7 +47,8 @@ def create_app() -> FastAPI:
         description=(
             "Marketplace for Filipino musicians: find gigs, get recruited, get visible.\n\n"
             "Roles: **musician** (applies to gigs) / **client** (venues, organisers) / "
-            "**recruiter** (labels, producers). Currency: PHP."
+            "**recruiter** (labels, producers) / **admin** (monetization monitoring). "
+            "Currency: PHP."
         ),
     )
     app.add_middleware(
@@ -49,6 +66,12 @@ def create_app() -> FastAPI:
     app.include_router(reviews.router, prefix="/api/v1")
     app.include_router(dashboard.router, prefix="/api/v1")
     app.include_router(photos.router, prefix="/api/v1")
+    app.include_router(membership.router, prefix="/api/v1")
+    app.include_router(monetization.router, prefix="/api/v1")
+    app.include_router(bulk_search.router, prefix="/api/v1")
+    app.include_router(recruitment.router, prefix="/api/v1")
+    app.include_router(admin.router, prefix="/api/v1")
+    app.include_router(admin_recruitment.router, prefix="/api/v1")
     app.include_router(health.router)
     # Profile photos are public (they appear on the musician directory), so
     # they are served as static files rather than through an authenticated

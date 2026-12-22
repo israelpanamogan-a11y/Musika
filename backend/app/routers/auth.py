@@ -62,6 +62,9 @@ async def signup(payload: SignupRequest, db: DbSession) -> UserOut:
     await db.flush()
     if payload.role == "musician":
         db.add(MusicianProfile(user_id=user.id))
+    # Venue accounts start on the free tier. The optional 30-day Founding
+    # Venue Pass is activated later from the venue dashboard and is simulated;
+    # the prototype processes no payment.
     await db.commit()
     await db.refresh(user)
     return UserOut.model_validate(user)
@@ -74,6 +77,13 @@ async def login(payload: LoginRequest, db: DbSession) -> TokenPair:
     ).scalar_one_or_none()
     if user is None or not verify_password(payload.password, user.password_hash):
         raise AppError("invalid_credentials", "Invalid email or password.", 401)
+    if user.is_suspended:
+        reason = f" Reason: {user.suspended_reason}" if user.suspended_reason else ""
+        raise AppError(
+            "account_suspended",
+            f"This account is suspended.{reason}",
+            403,
+        )
     return _token_pair(user)
 
 
@@ -86,6 +96,12 @@ async def refresh(payload: RefreshRequest, db: DbSession) -> TokenPair:
     if token_version != user.token_version:
         # Token was revoked (logout-everywhere or a password reset).
         raise AppError("invalid_token", "Session expired. Please log in again.", 401)
+    if user.is_suspended:
+        raise AppError(
+            "account_suspended",
+            "This account is suspended. Contact the Musika admin team.",
+            403,
+        )
     return _token_pair(user)
 
 

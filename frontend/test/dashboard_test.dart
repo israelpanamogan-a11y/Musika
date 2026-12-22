@@ -59,9 +59,51 @@ const _client = {
   'reply_needed_count': 2,
   'reply_needed_from': 'Aria Santos',
   'reply_needed_context': 'Friday Night Acoustic Set',
+  'venue_membership': {
+    'status': 'active',
+    'plan': 'founding_pass',
+    'active': true,
+    'started_at': '2026-12-06T08:39:03.047197Z',
+    'expires_at': '2027-01-05T08:39:03.047197Z',
+    'days_left': 30,
+    'renewal_count': 0,
+    'price': '299',
+    'duration_days': 30,
+    'postings_used': 3,
+    'monthly_posting_limit': null,
+    'postings_remaining': null,
+    'unlimited_postings': true,
+    'free_postings_reset_at': null,
+    'booking_fee_enabled': false,
+    'booking_fee_rate': '0',
+    'simulated': true,
+  },
   'recent_activity': [
     {'type': 'gig', 'id': 'g1', 'status': 'open', 'title': 'Friday Night Acoustic Set'},
   ],
+};
+
+final _freeClient = {
+  ..._client,
+  'venue_membership': {
+    'status': 'none',
+    'plan': 'free',
+    'active': false,
+    'started_at': null,
+    'expires_at': null,
+    'days_left': 0,
+    'renewal_count': 0,
+    'price': '299',
+    'duration_days': 30,
+    'postings_used': 1,
+    'monthly_posting_limit': 2,
+    'postings_remaining': 1,
+    'unlimited_postings': false,
+    'free_postings_reset_at': '2027-01-01T00:00:00+08:00',
+    'booking_fee_enabled': false,
+    'booking_fee_rate': '0',
+    'simulated': true,
+  },
 };
 
 class _LoggedInNotifier extends AuthNotifier {
@@ -225,5 +267,40 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Edit profile'), findsOneWidget);
     // The main action at the foot of the page is posting a gig.
     expect(find.widgetWithText(ElevatedButton, 'Post a gig'), findsOneWidget);
+  });
+
+  testWidgets('an active pass shows unlimited posting and the Phase 1 fee state',
+      (tester) async {
+    await pumpDashboard(tester, data: _client, role: 'client');
+
+    expect(find.text('Founding Venue Pass'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+    expect(
+      find.textContaining('Unlimited standard postings'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('No booking fee in the current phase'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a free venue shows the monthly posting usage and upgrade',
+      (tester) async {
+    await pumpDashboard(tester, data: _freeClient, role: 'client');
+
+    expect(find.text('Free Venue Account'), findsOneWidget);
+    expect(
+      find.textContaining('1 of 2 standard gig postings used this month'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('No booking fee in the current phase'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(OutlinedButton, 'Request 30-day pass'),
+      findsOneWidget,
+    );
   });
 }

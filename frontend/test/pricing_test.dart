@@ -1,44 +1,67 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:musika/core/api/models.dart';
+import 'package:musika/core/api/monetization.dart';
 import 'package:musika/core/config/pricing_config.dart';
 import 'package:musika/core/theme/musika_theme.dart';
 import 'package:musika/features/pricing/pricing_screen.dart';
 
 void main() {
   group('bookingFee', () {
-    test('clamps to the ₱100 minimum and ₱500 maximum', () {
-      expect(bookingFee(0), 100);
-      expect(bookingFee(6000), 180);
-      expect(bookingFee(15000), 450);
-      expect(bookingFee(50000), 500);
+    test('Phase 1 has no booking fee', () {
+      expect(bookingFee(0), 0);
+      expect(bookingFee(5000), 0);
+      expect(venueTotal(5000), 5000);
+    });
+
+    test('Phase 3 preview uses 3% with no old min/max clamp', () {
+      expect(bookingFee(0, percent: 3), 0);
+      expect(bookingFee(2000, percent: 3), 60);
+      expect(bookingFee(5000, percent: 3), 150);
+      expect(bookingFee(10000, percent: 3), 300);
+      expect(bookingFee(50000, percent: 3), 1500);
+    });
+
+    test('the fee is added on top of the musician fee', () {
+      expect(venueTotal(5000, percent: 3), 5150);
     });
   });
 
   Future<void> pumpPricing(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1280, 3200);
+    tester.view.physicalSize = const Size(1280, 4200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: musikaTheme(),
-        home: const Scaffold(
-          body: SingleChildScrollView(child: PricingScreen()),
+      ProviderScope(
+        overrides: [
+          monetizationProvider.overrideWith(
+            (ref) async => MonetizationStatus.defaults(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: musikaTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: PricingScreen()),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('pricing page shows the Year-1 prices and academic notice', (
+  testWidgets('pricing page shows the phased roadmap and academic notice', (
     tester,
   ) async {
     await pumpPricing(tester);
 
     expect(
-      find.text('Free for musicians. Venues pay only when they hire.'),
+      find.text('Free to grow. Paid features arrive in phases.'),
       findsOneWidget,
     );
+    expect(find.text('Free Venue Account'), findsWidgets);
+    expect(find.text('Founding Venue Pass'), findsWidgets);
     expect(find.text('₱299'), findsWidgets);
     expect(find.text('₱199'), findsWidgets);
     expect(find.text('₱499'), findsWidgets);
@@ -46,53 +69,71 @@ void main() {
     expect(find.text('₱999'), findsWidgets);
     expect(find.text('₱799'), findsWidgets);
     expect(find.text('FAIR FOR BOTH SIDES'), findsOneWidget);
-    expect(find.text('₱6,180'), findsWidgets);
+    expect(find.textContaining('₱5,000 + ₱150'), findsWidgets);
+    expect(find.text('ACTIVE'), findsWidgets);
+    expect(find.text('PLANNED'), findsWidgets);
     expect(
-      find.text('Academic prototype. No payments are processed; prices are proposed.'),
+      find.text('Academic prototype. No payments are processed; prices and phases are proposed.'),
       findsWidgets,
     );
   });
 
-  testWidgets('calculator updates fee, venue total and musician amount', (
+  testWidgets('calculator shows no fee now and previews the 3% Phase 3 rate', (
     tester,
   ) async {
     await pumpPricing(tester);
 
     final field = find.byKey(const Key('pricingBudget'));
-    await tester.enterText(field, '6000');
+    await tester.enterText(field, '5000');
     await tester.pump();
+
     expect(
       tester.widget<Text>(find.byKey(const Key('pricingFee'))).data,
-      '₱180',
+      '₱0',
     );
     expect(
       tester.widget<Text>(find.byKey(const Key('pricingVenueTotal'))).data,
-      '₱6,180',
+      '₱5,000',
     );
     expect(
       tester.widget<Text>(find.byKey(const Key('pricingMusicianReceives'))).data,
-      '₱6,000',
+      '₱5,000',
     );
 
-    await tester.enterText(field, '15000');
+    await tester.tap(find.byKey(const Key('pricingTierPhase3')));
     await tester.pump();
     expect(
       tester.widget<Text>(find.byKey(const Key('pricingFee'))).data,
-      '₱450',
+      '₱150',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('pricingVenueTotal'))).data,
+      '₱5,150',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('pricingMusicianReceives'))).data,
+      '₱5,000',
     );
 
-    await tester.enterText(field, '50000');
+    await tester.enterText(field, '8000');
     await tester.pump();
     expect(
       tester.widget<Text>(find.byKey(const Key('pricingFee'))).data,
-      '₱500',
+      '₱240',
+    );
+
+    await tester.enterText(field, '10000');
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('pricingFee'))).data,
+      '₱300',
     );
 
     await tester.enterText(field, '0');
     await tester.pump();
     expect(
       tester.widget<Text>(find.byKey(const Key('pricingFee'))).data,
-      '₱100',
+      '₱0',
     );
   });
 
@@ -109,15 +150,22 @@ void main() {
   });
 
   testWidgets('pricing page fits a phone width', (tester) async {
-    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.physicalSize = const Size(390, 3800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: musikaTheme(),
-        home: const Scaffold(
-          body: SingleChildScrollView(child: PricingScreen()),
+      ProviderScope(
+        overrides: [
+          monetizationProvider.overrideWith(
+            (ref) async => MonetizationStatus.defaults(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: musikaTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: PricingScreen()),
+          ),
         ),
       ),
     );

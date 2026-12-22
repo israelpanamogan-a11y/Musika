@@ -1,7 +1,13 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/auth_state.dart';
+import '../../core/api/dio_client.dart';
+import '../../core/api/models.dart';
+import '../../core/api/monetization.dart';
 import '../../core/config/pricing_config.dart';
 import '../../core/theme/musika_theme.dart';
 import '../../core/utils/format.dart';
@@ -10,31 +16,121 @@ import '../../core/widgets/musika_motion.dart';
 import '../../core/widgets/page_head.dart';
 import '../../core/widgets/pricing_widgets.dart';
 
-/// The Year-1 pricing page. Informational only — the prototype never charges.
-class PricingScreen extends StatelessWidget {
+/// The phased Year-1 pricing page. Informational only — no money is handled.
+class PricingScreen extends ConsumerWidget {
   const PricingScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status =
+        ref.watch(monetizationProvider).valueOrNull ??
+        MonetizationStatus.defaults();
+    final fee = status.bookingFee;
+
+    Future<void> requestMembership(String planCode, String planName, String price) async {
+      final user = ref.read(authProvider).valueOrNull?.user;
+      if (user == null) {
+        context.go('/login');
+        return;
+      }
+      final reference = TextEditingController();
+      final submitted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: MusikaColors.panel,
+          title: Text('Request $planName'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Send $price via GCash to 0917 000 0000 (Musika Demo), then enter the reference. The plan activates after an admin verifies it.',
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  height: 1.5,
+                  color: MusikaColors.muted,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reference,
+                decoration: const InputDecoration(
+                  labelText: 'GCash / bank reference',
+                  hintText: 'e.g. GC-8841-2207',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (reference.text.trim().isEmpty) return;
+                Navigator.pop(context, true);
+              },
+              child: const Text('Submit payment'),
+            ),
+          ],
+        ),
+      );
+      if (submitted != true) {
+        reference.dispose();
+        return;
+      }
+      try {
+        await ref.read(dioProvider).post(
+          '/membership/request',
+          data: {
+            'plan_code': planCode,
+            'payment_reference': reference.text.trim(),
+          },
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '$planName payment submitted. Waiting for admin verification.',
+              ),
+            ),
+          );
+        }
+      } on DioException catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(parseDioError(e).message)),
+          );
+        }
+      } finally {
+        reference.dispose();
+      }
+    }
+
     return pagePadding(
       maxWidth: 1180,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const PageHead(
-            eyebrow: 'Year 1 pricing',
-            title: 'Free for musicians. Venues pay only when they hire.',
-            subtitle: 'No payments are processed in this academic prototype. Every price below is a proposed Year-1 price in Philippine pesos (₱).',
+          PageHead(
+            eyebrow: 'Year 1 · Phase ${status.currentPhase}',
+            title: 'Free to grow. Paid features arrive in phases.',
+            subtitle:
+                'Musicians and venues keep free access in Phase 1. Optional promotions, '
+                'venue booking fees, subscriptions and payments switch on only when their '
+                'phase is ready. No payments are processed in this prototype.',
             titleSize: 44,
-            padding: EdgeInsets.only(bottom: 20),
+            padding: const EdgeInsets.only(bottom: 20),
           ),
           const AcademicPriceNotice(),
           const SizedBox(height: 32),
 
-          // --- Year 1 timeline ---------------------------------------------
-          const _SectionTitle('Year 1 timeline'),
+          // --- roadmap ------------------------------------------------------
+          const _SectionTitle('Monetization roadmap'),
           const SizedBox(height: 14),
-          const _Timeline(),
+          _PhaseTimeline(phases: status.phases),
           const SizedBox(height: 36),
 
           // --- musicians ----------------------------------------------------
@@ -46,12 +142,14 @@ class PricingScreen extends StatelessWidget {
                 title: 'Musician account',
                 price: '₱0',
                 cadence: 'Year 1 — always free',
-                description: 'Musicians keep 100% of the agreed gig fee. No commission, no booking fee, no subscription required.',
+                description:
+                    'Musicians keep 100% of the agreed gig fee. No mandatory subscription, '
+                    'no application fee, and no booking fee deducted from their pay.',
                 features: const [
                   'Browse and apply to gigs',
                   'Accept or decline invites',
                   'Public profile, reviews and demo link',
-                  'No booking fee in Year 1',
+                  'No mandatory subscription',
                 ],
                 actionLabel: 'Join as a musician',
                 onAction: () => context.go('/signup'),
@@ -68,75 +166,71 @@ class PricingScreen extends StatelessWidget {
           _CardGrid(
             cards: [
               _PlanCard(
-                title: 'Founding Venue Pass',
-                price: '₱299',
-                cadence: 'one-time, Months 1–2',
-                description: 'An optional early-venue package. Limited to the founding pilot.',
+                title: 'Free Venue Account',
+                price: '₱0',
+                cadence: 'always available',
+                description:
+                    'Register, build your venue profile and receive applications without a pass.',
                 features: const [
-                  'Founding venue badge',
-                  '2 free 7-day boosts (worth ₱398)',
-                  'Priority onboarding support',
-                  'No obligation to buy',
+                  'Create and maintain your venue profile',
+                  'Up to 2 standard gig postings per month',
+                  'Receive applications and manage booking inquiries',
+                  'No booking fee while Phase 1 is active',
                 ],
                 actionLabel: 'Post a gig',
                 onAction: () => context.go('/gigs/new'),
-                badge: 'Months 1–2',
+                badge: 'Free',
+              ),
+              _PlanCard(
+                title: 'Founding Venue Pass',
+                price: '₱${PricingConfig.foundingVenuePass}',
+                cadence: '30 days, renew after',
+                description:
+                    'A simulated 30-day membership. No payment is processed in this prototype.',
+                features: const [
+                  'Unlimited standard gig postings',
+                  'Edit, manage and monitor every listing',
+                  'All basic venue features and membership extras',
+                  'Renew after 30 days to keep the pass benefits',
+                ],
+                actionLabel: 'Manage membership',
+                onAction: () => context.go('/dashboard'),
+                badge: '30-day pass',
                 highlighted: true,
               ),
+              for (final item in status.promotions.items)
+                _PlanCard(
+                  title: item.name,
+                  price: formatPeso(item.price),
+                  cadence: '${item.durationDays} days · per gig',
+                  description: item.benefits,
+                  features: const [
+                    'Optional promotion, separate from standard posting',
+                    'Does not replace or upgrade a membership',
+                    'Price, duration and benefits shown before purchase',
+                  ],
+                  actionLabel: 'Manage my gigs',
+                  onAction: () => context.go('/gigs/mine'),
+                  badge: status.promotions.active ? 'Phase 2 active' : 'Phase 2 planned',
+                ),
               _PlanCard(
-                title: 'Boost — 7 days',
-                price: '₱199',
-                cadence: 'per gig',
-                description: 'Pin a gig to the top of the board for a week.',
-                features: const [
-                  '7-day pinned placement',
-                  'Zero applications in 7 days means a free extra week',
-                ],
-                actionLabel: 'Manage my gigs',
-                onAction: () => context.go('/gigs/mine'),
-                badge: 'From Month 3',
-              ),
-              _PlanCard(
-                title: 'Boost — 30 days',
-                price: '₱499',
-                cadence: 'per gig',
-                description: 'A month pinned plus a genre highlight.',
-                features: const [
-                  '30-day pinned placement',
-                  'Genre highlight included',
-                  'Same free-extension rule applies',
-                ],
-                actionLabel: 'Manage my gigs',
-                onAction: () => context.go('/gigs/mine'),
-                badge: 'From Month 3',
-              ),
-              _PlanCard(
-                title: 'Genre spotlight',
-                price: '₱299',
-                cadence: 'per gig',
-                description: 'Put a gig in front of a specific genre audience.',
-                features: const [
-                  'Featured in the chosen genre row',
-                  'Good for niche acts and unusual line-ups',
-                ],
-                actionLabel: 'Manage my gigs',
-                onAction: () => context.go('/gigs/mine'),
-                badge: 'From Month 3',
-              ),
-              _PlanCard(
-                title: 'Booking success fee',
-                price: '3%',
-                cadence: 'min ₱100 · max ₱500',
-                description: 'Paid by the venue only when a booking is confirmed. Refunded if the gig is cancelled.',
-                features: const [
-                  '3% of the gig budget',
-                  'Minimum ₱100, maximum ₱500',
-                  'Example: ₱6,000 gig → ₱180 fee',
-                  'Musicians pay nothing in Year 1',
+                title: 'Venue booking fee',
+                price: '${_percent(fee.percent)}%',
+                cadence: fee.enabled
+                    ? 'active · venue only'
+                    : 'proposed · venue only',
+                description:
+                    'Phase 3 introduces a ${PricingConfig.phase3BookingFeePercent}% fee on successfully confirmed bookings. '
+                    'The venue pays it on top; the musician receives 100%.',
+                features: [
+                  '${PricingConfig.phase3BookingFeePercent}% of the agreed gig budget',
+                  'Confirmed bookings only',
+                  'No charge for applications or unsuccessful bookings',
+                  'Calculated automatically; not manually editable',
                 ],
                 actionLabel: 'Post a gig',
                 onAction: () => context.go('/gigs/new'),
-                badge: 'From Month 6',
+                badge: fee.enabled ? 'Phase 3 active' : 'Phase 3 off',
               ),
             ],
           ),
@@ -145,7 +239,7 @@ class PricingScreen extends StatelessWidget {
           // --- fair for both sides -----------------------------------------
           const _SectionTitle('Fair for both sides'),
           const SizedBox(height: 14),
-          const _FairPanel(),
+          _FairPanel(status: status),
           const SizedBox(height: 36),
 
           // --- calculator ---------------------------------------------------
@@ -154,81 +248,46 @@ class PricingScreen extends StatelessWidget {
           const _FeeCalculator(),
           const SizedBox(height: 36),
 
-          // --- optional plans ----------------------------------------------
-          const _SectionTitle('Optional plans — only after repeat usage'),
+          // --- subscriptions -----------------------------------------------
+          const _SectionTitle('Phase 4 — memberships'),
           const SizedBox(height: 14),
           _CardGrid(
             cards: [
-              _PlanCard(
-                title: 'Musician Pro',
-                price: '₱99',
-                cadence: 'per month, later',
-                description: 'For musicians who want more visibility.',
-                features: const [
-                  'Highlighted profile',
-                  'Directory priority',
-                  'Extra demo slots',
-                ],
-                actionLabel: 'Browse musicians',
-                onAction: () => context.go('/musicians'),
-                badge: 'Later',
-              ),
-              _PlanCard(
-                title: 'Venue Starter',
-                price: '₱499',
-                cadence: 'per month, later',
-                description: 'For venues posting 3+ gigs a month.',
-                features: const [
-                  'Up to 5 active gig posts',
-                  'Applicant management',
-                  'Standard support',
-                ],
-                actionLabel: 'Post a gig',
-                onAction: () => context.go('/gigs/new'),
-                badge: 'Later',
-              ),
-              _PlanCard(
-                title: 'Venue Pro',
-                price: '₱999',
-                cadence: 'per month, later',
-                description: 'For busy venues that hire every week.',
-                features: const [
-                  'Unlimited gig posting',
-                  'Applicant management',
-                  'Repeat-hiring tools',
-                ],
-                actionLabel: 'Post a gig',
-                onAction: () => context.go('/gigs/new'),
-                badge: 'Later',
-              ),
-              _PlanCard(
-                title: 'Recruiter',
-                price: '₱799',
-                cadence: 'per month, later',
-                description: 'For labels and producers who invite often.',
-                features: const [
-                  'Unlimited invites during the pilot',
-                  'Invite and applicant management',
-                  'Repeat-hiring tools',
-                ],
-                actionLabel: 'Browse musicians',
-                onAction: () => context.go('/musicians'),
-                badge: 'Later',
-              ),
+              for (final plan in status.subscriptions.plans)
+                _PlanCard(
+                  title: plan.name,
+                  price: formatPeso(plan.price),
+                  cadence: '${plan.billingPeriod} · manual verification',
+                  description:
+                      '${plan.renewalTerms} Payment is submitted manually and activates after an admin verifies the reference.',
+                  features: plan.features,
+                  actionLabel: 'Request plan',
+                  onAction: () => requestMembership(
+                    switch (plan.key) {
+                      'musician_pro' => 'musician_pro',
+                      'venue_pro' => 'venue_pro',
+                      'recruiter' => 'recruiter_pro',
+                      _ => plan.key,
+                    },
+                    plan.name,
+                    formatPeso(plan.price),
+                  ),
+                  badge: 'Manual verification',
+                ),
             ],
           ),
           const SizedBox(height: 36),
 
           // --- later --------------------------------------------------------
-          const _SectionTitle('Later — in-app payment'),
+          const _SectionTitle('Phase 5 — integrated payments and commissions'),
           const SizedBox(height: 14),
-          const _LaterPanel(),
+          _LaterPanel(status: status),
           const SizedBox(height: 36),
 
           // --- how the fee works -------------------------------------------
           const _SectionTitle('How the booking fee works'),
           const SizedBox(height: 14),
-          const _FeeSteps(),
+          _FeeSteps(feeActive: fee.enabled),
           const SizedBox(height: 22),
           const AcademicPriceNotice(compact: true),
         ],
@@ -236,6 +295,9 @@ class PricingScreen extends StatelessWidget {
     );
   }
 }
+
+String _percent(double value) =>
+    value % 1 == 0 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
 
 class _SectionTitle extends StatelessWidget {
   final String text;
@@ -443,49 +505,22 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-class _Timeline extends StatelessWidget {
-  const _Timeline();
-
-  static const _stages = [
-    (
-      'Pilot',
-      'Months 1–2',
-      'Free for everyone. Optional Founding Venue Pass at ₱299.',
-    ),
-    (
-      'Boosts',
-      'From Month 3',
-      '₱199 for 7 days, ₱499 for 30 days, ₱299 for a genre spotlight.',
-    ),
-    (
-      'Booking fee',
-      'From Month 6',
-      '3% of the budget, ₱100–₱500, paid by the venue only.',
-    ),
-    (
-      'Plans',
-      'After repeat usage',
-      'Musician Pro and venue/recruiter plans, launched only when usage repeats.',
-    ),
-    (
-      'Later',
-      'About 50+ bookings/month',
-      'In-app payment: 3% venue + 2% musician; first 3 musician gigs free.',
-    ),
-  ];
+class _PhaseTimeline extends StatelessWidget {
+  final List<MonetizationPhase> phases;
+  const _PhaseTimeline({required this.phases});
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final columns = c.maxWidth >= 1000 ? 5 : (c.maxWidth >= 700 ? 3 : 1);
+        final columns = c.maxWidth >= 1000 ? 3 : (c.maxWidth >= 700 ? 3 : 1);
         final spacing = 14.0;
         final width = (c.maxWidth - spacing * (columns - 1)) / columns;
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
           children: [
-            for (var i = 0; i < _stages.length; i++)
+            for (final phase in phases)
               SizedBox(
                 width: width,
                 child: Container(
@@ -493,23 +528,33 @@ class _Timeline extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: MusikaColors.panel,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: MusikaColors.border),
+                    border: Border.all(
+                      color: phase.active
+                          ? MusikaColors.accent.withValues(alpha: 0.45)
+                          : MusikaColors.border,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${i + 1}',
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: MusikaColors.accent,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            '${phase.phase}',
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: MusikaColors.accent,
+                            ),
+                          ),
+                          const Spacer(),
+                          _PhaseBadge(status: phase.status),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _stages[i].$1,
+                        phase.name,
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 14,
@@ -519,7 +564,7 @@ class _Timeline extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        _stages[i].$2,
+                        phase.timeline,
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 10.5,
@@ -529,7 +574,7 @@ class _Timeline extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        _stages[i].$3,
+                        phase.summary,
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 12,
@@ -537,6 +582,18 @@ class _Timeline extends StatelessWidget {
                           color: MusikaColors.muted,
                         ),
                       ),
+                      if (phase.activationCondition != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          phase.activationCondition!,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 10.5,
+                            height: 1.4,
+                            color: MusikaColors.muted2,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -548,37 +605,104 @@ class _Timeline extends StatelessWidget {
   }
 }
 
-class _FairPanel extends StatelessWidget {
-  const _FairPanel();
+class _PhaseBadge extends StatelessWidget {
+  final String status;
+  const _PhaseBadge({required this.status});
 
   @override
   Widget build(BuildContext context) {
-    const musician = _FairCell(
+    final active = status == 'active';
+    final available = status == 'available';
+    final label = status == 'available' ? 'READY' : status.toUpperCase();
+    final color = active || available ? MusikaColors.accent : MusikaColors.muted2;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: active ? MusikaColors.accentSoft : MusikaColors.bgSoft,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: active
+              ? MusikaColors.accent.withValues(alpha: 0.4)
+              : MusikaColors.border,
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _FairPanel extends StatelessWidget {
+  final MonetizationStatus status;
+  const _FairPanel({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final fee = status.bookingFee;
+    final feeActive = fee.enabled;
+    final currentFee = feeActive ? bookingFee(
+      PricingConfig.exampleGigBudget,
+      percent: fee.percent,
+    ) : 0;
+    final previewFee = bookingFee(
+      PricingConfig.exampleGigBudget,
+      percent: PricingConfig.phase3BookingFeePercent.toDouble(),
+    );
+
+    final musician = const _FairCell(
       icon: Icons.music_note_outlined,
       title: 'Musician receives',
-      amount: '₱6,000',
-      detail: 'Keeps 100% of the agreed gig fee in Year 1.',
+      amount: '₱5,000',
+      detail: 'Keeps 100% of the agreed gig fee in every phase.',
     );
-    const venue = _FairCell(
+    final currentVenue = _FairCell(
       icon: Icons.storefront_outlined,
-      title: 'Venue pays',
-      amount: '₱6,000 + ₱180',
-      detail: 'Gig budget plus the 3% booking fee. Total ₱6,180.',
+      title: feeActive ? 'Venue pays now' : 'Venue pays in Phase 1',
+      amount: feeActive
+          ? '₱5,000 + ${formatPeso(currentFee)}'
+          : '₱5,000',
+      detail: feeActive
+          ? 'Gig budget plus the active ${_percent(fee.percent)}% booking fee. '
+              'Total ${formatPeso(PricingConfig.exampleGigBudget + currentFee)}.'
+          : 'No booking fee while Phase 1 is active.',
+    );
+    final previewVenue = _FairCell(
+      icon: Icons.trending_up_outlined,
+      title: 'Phase 3 preview',
+      amount: '₱5,000 + ${formatPeso(previewFee)}',
+      detail:
+          'When Phase 3 activates, the venue pays a ${PricingConfig.phase3BookingFeePercent}% fee on top. Total '
+          '${formatPeso(PricingConfig.exampleGigBudget + previewFee)}.',
     );
 
     return LayoutBuilder(
       builder: (context, c) {
-        if (c.maxWidth < 640) {
-          return const Column(
-            children: [musician, SizedBox(height: 14), venue],
+        if (c.maxWidth < 900) {
+          return Column(
+            children: [
+              musician,
+              const SizedBox(height: 14),
+              currentVenue,
+              const SizedBox(height: 14),
+              previewVenue,
+            ],
           );
         }
-        return const Row(
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: musician),
-            SizedBox(width: 16),
-            Expanded(child: venue),
+            const SizedBox(width: 16),
+            Expanded(child: currentVenue),
+            const SizedBox(width: 16),
+            Expanded(child: previewVenue),
           ],
         );
       },
@@ -649,18 +773,19 @@ class _FairCell extends StatelessWidget {
   }
 }
 
-class _FeeCalculator extends StatefulWidget {
+class _FeeCalculator extends ConsumerStatefulWidget {
   const _FeeCalculator();
 
   @override
-  State<_FeeCalculator> createState() => _FeeCalculatorState();
+  ConsumerState<_FeeCalculator> createState() => _FeeCalculatorState();
 }
 
-class _FeeCalculatorState extends State<_FeeCalculator> {
+class _FeeCalculatorState extends ConsumerState<_FeeCalculator> {
   final _budget = TextEditingController(
     text: '${PricingConfig.exampleGigBudget}',
   );
   String? _error;
+  bool _preview = false;
 
   double? get _value {
     final raw = _budget.text.replaceAll(',', '').trim();
@@ -696,9 +821,19 @@ class _FeeCalculatorState extends State<_FeeCalculator> {
 
   @override
   Widget build(BuildContext context) {
+    final status =
+        ref.watch(monetizationProvider).valueOrNull ??
+        MonetizationStatus.defaults();
+    final feeActive = status.bookingFee.enabled;
+    final useFee = feeActive || _preview;
+    final percent = useFee
+        ? (feeActive
+              ? status.bookingFee.percent
+              : PricingConfig.phase3BookingFeePercent.toDouble())
+        : 0.0;
     final budget = _value;
-    final fee = budget == null ? null : bookingFee(budget);
-    final total = budget == null ? null : venueTotal(budget);
+    final fee = budget == null ? null : bookingFee(budget, percent: percent);
+    final total = budget == null ? null : venueTotal(budget, percent: percent);
 
     return Container(
       width: double.infinity,
@@ -711,6 +846,52 @@ class _FeeCalculatorState extends State<_FeeCalculator> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (feeActive)
+            Text(
+              'Phase 3 is active: ${_percent(status.bookingFee.percent)}% venue '
+              'booking fee applies to confirmed bookings.',
+              key: const Key('pricingRate'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: MusikaColors.accent,
+              ),
+            )
+          else ...[
+            Text(
+              'Current phase: no booking fee. Preview the proposed Phase 3 rate.',
+              key: const Key('pricingRate'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: MusikaColors.muted,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const Key('pricingTierCurrent'),
+                  label: const Text('Current · 0%'),
+                  selected: !_preview,
+                  onSelected: (_) => setState(() => _preview = false),
+                ),
+                ChoiceChip(
+                  key: const Key('pricingTierPhase3'),
+                  label: Text(
+                    'Preview Phase 3 · ${PricingConfig.phase3BookingFeePercent}%',
+                  ),
+                  selected: _preview,
+                  onSelected: (_) => setState(() => _preview = true),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
           TextField(
             key: const Key('pricingBudget'),
             controller: _budget,
@@ -721,7 +902,7 @@ class _FeeCalculatorState extends State<_FeeCalculator> {
             ],
             decoration: InputDecoration(
               labelText: 'Gig budget (₱)',
-              hintText: '6000',
+              hintText: '5000',
               prefixText: '₱',
               errorText: _error,
             ),
@@ -739,7 +920,7 @@ class _FeeCalculatorState extends State<_FeeCalculator> {
                   SizedBox(
                     width: width,
                     child: _CalcTile(
-                      label: 'Booking fee',
+                      label: 'Booking fee (${_percent(percent)}%)',
                       value: fee == null ? '₱—' : formatPeso(fee),
                       valueKey: const Key('pricingFee'),
                     ),
@@ -765,9 +946,14 @@ class _FeeCalculatorState extends State<_FeeCalculator> {
             },
           ),
           const SizedBox(height: 12),
-          const Text(
-            'The fee is paid by the venue only. Musicians keep 100% of the agreed fee in Year 1.',
-            style: TextStyle(
+          Text(
+            feeActive
+                ? 'The fee is paid by the venue only, added on top, and musicians '
+                    'keep 100% of the agreed fee.'
+                : _preview
+                    ? 'Preview only — Phase 3 is not active, so no fee is charged.'
+                    : 'Phase 1 has no booking fee. Musicians keep 100% of the agreed fee.',
+            style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 12,
               height: 1.5,
@@ -830,10 +1016,12 @@ class _CalcTile extends StatelessWidget {
 }
 
 class _LaterPanel extends StatelessWidget {
-  const _LaterPanel();
+  final MonetizationStatus status;
+  const _LaterPanel({required this.status});
 
   @override
   Widget build(BuildContext context) {
+    final payments = status.payments;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -845,13 +1033,27 @@ class _LaterPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Not launched. A later phase, after about 50+ bookings a month.',
-            style: TextStyle(
+          Text(
+            payments.enabled
+                ? 'Payments are active.'
+                : 'Not active. Requires ${payments.monthlyBookingTarget}+ successful '
+                    'bookings per month and a secure payment integration.',
+            style: const TextStyle(
               fontFamily: 'Inter',
               fontSize: 13,
               height: 1.5,
               color: MusikaColors.muted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Current month: ${payments.monthlySuccessfulBookings} successful bookings · '
+            'payment integration: ${payments.integrationReady ? 'ready' : 'not configured'}.',
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              height: 1.5,
+              color: MusikaColors.muted2,
             ),
           ),
           const SizedBox(height: 14),
@@ -859,10 +1061,10 @@ class _LaterPanel extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: const [
-              _FeatureChip('3% from the venue'),
-              _FeatureChip('2% from the musician'),
-              _FeatureChip('First 3 musician gigs free'),
-              _FeatureChip('Held until the gig is complete'),
+              _FeatureChip('Payment status and references'),
+              _FeatureChip('Fees, payouts and refunds'),
+              _FeatureChip('Venue payment summaries'),
+              _FeatureChip('Commission structure to be defined'),
             ],
           ),
         ],
@@ -895,28 +1097,33 @@ class _FeatureChip extends StatelessWidget {
 }
 
 class _FeeSteps extends StatelessWidget {
-  const _FeeSteps();
-
-  static const _steps = [
-    (
-      '1',
-      'Venue posts a gig',
-      'Posting is free. No fee is charged at this point.',
-    ),
-    (
-      '2',
-      'Venue confirms a booking',
-      'The fee is calculated: 3% of the budget, clamped to ₱100–₱500.',
-    ),
-    (
-      '3',
-      'Gig is cancelled',
-      'The proposed fee is refunded. Musicians never pay it.',
-    ),
-  ];
+  final bool feeActive;
+  const _FeeSteps({required this.feeActive});
 
   @override
   Widget build(BuildContext context) {
+    final steps = [
+      (
+        '1',
+        'Venue posts a gig',
+        'Basic posting is free. A free account gets 2 standard postings a month; pass members get unlimited.',
+      ),
+      (
+        '2',
+        'Venue confirms a booking',
+        feeActive
+            ? 'The ${PricingConfig.phase3BookingFeePercent}% venue-only fee is calculated automatically and fixed for that booking.'
+            : 'No fee is charged while Phase 3 is inactive. Applications and inquiries are free.',
+      ),
+      (
+        '3',
+        'Booking is cancelled',
+        feeActive
+            ? 'The venue fee is refunded. The musician is never charged or deducted.'
+            : 'Musicians keep 100% of their agreed fee in every phase.',
+      ),
+    ];
+
     return LayoutBuilder(
       builder: (context, c) {
         final columns = c.maxWidth >= 760 ? 3 : 1;
@@ -926,7 +1133,7 @@ class _FeeSteps extends StatelessWidget {
           spacing: spacing,
           runSpacing: spacing,
           children: [
-            for (final step in _steps)
+            for (final step in steps)
               SizedBox(
                 width: width,
                 child: Container(

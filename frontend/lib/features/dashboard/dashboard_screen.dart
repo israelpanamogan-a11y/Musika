@@ -17,6 +17,8 @@ import '../../core/widgets/decorations.dart';
 import '../../core/widgets/musika_widgets.dart';
 import '../../core/widgets/page_head.dart';
 import '../../core/widgets/pricing_widgets.dart';
+import 'recruitment_dashboard_card.dart';
+import 'venue_membership_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -113,11 +115,66 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             photoError: _photoError,
             onPickPhoto: _pickPhoto,
             onRemovePhoto: _removePhoto,
+            onReload: _reload,
           );
         },
       ),
     );
   }
+}
+
+class _BulkSearchPromoCard extends StatelessWidget {
+  final VoidCallback onOpen;
+  const _BulkSearchPromoCard({required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: MusikaColors.accentSoft,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: MusikaColors.accent.withValues(alpha: 0.35)),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.manage_search, color: MusikaColors.accent),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bulk Talent Search',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: MusikaColors.text,
+                ),
+              ),
+              SizedBox(height: 3),
+              Text(
+                'One-time packages from ₱499 to discover, shortlist and invite '
+                'multiple musicians at once.',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11.5,
+                  height: 1.45,
+                  color: MusikaColors.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton(
+          onPressed: onOpen,
+          child: const Text('Open'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _DashboardBody extends StatelessWidget {
@@ -126,6 +183,7 @@ class _DashboardBody extends StatelessWidget {
   final String? photoError;
   final VoidCallback onPickPhoto;
   final VoidCallback onRemovePhoto;
+  final VoidCallback onReload;
 
   const _DashboardBody({
     required this.dashboard,
@@ -133,6 +191,7 @@ class _DashboardBody extends StatelessWidget {
     required this.photoError,
     required this.onPickPhoto,
     required this.onRemovePhoto,
+    required this.onReload,
   });
 
   @override
@@ -165,6 +224,26 @@ class _DashboardBody extends StatelessWidget {
         ),
         if (role == 'musician') ...[
           const FreeForMusiciansBadge(),
+          const SizedBox(height: 18),
+        ],
+        if (role == 'client') ...[
+          if (dashboard.venueMembership != null)
+            VenueMembershipCard(
+              membership: dashboard.venueMembership!,
+              onRenewed: onReload,
+            ),
+          const SizedBox(height: 18),
+        ],
+        if (role == 'recruiter' ||
+            (role == 'client' &&
+                (dashboard.get('recruitment_confirmations_pending') ?? 0) > 0) ||
+            (role == 'musician' &&
+                (dashboard.get('recruitment_placements_pending') ?? 0) > 0)) ...[
+          RecruitmentDashboardCard(dashboard: dashboard, role: role),
+          const SizedBox(height: 18),
+        ],
+        if (role == 'recruiter') ...[
+          _BulkSearchPromoCard(onOpen: () => context.go('/bulk-search')),
           const SizedBox(height: 18),
         ],
 
@@ -232,10 +311,18 @@ class _DashboardBody extends StatelessWidget {
           runSpacing: 12,
           children: [
             ElevatedButton(
-              onPressed: () => context.go(
-                role == 'musician' ? '/gigs' : '/gigs/new',
-              ),
-              child: Text(role == 'musician' ? 'Browse gigs' : 'Post a gig'),
+              onPressed: () => context.go(switch (role) {
+                'musician' => '/gigs',
+                'client' => '/gigs/new',
+                'recruiter' => '/recruitment',
+                _ => '/admin',
+              }),
+              child: Text(switch (role) {
+                'musician' => 'Browse gigs',
+                'client' => 'Post a gig',
+                'recruiter' => 'Open recruitment',
+                _ => 'Admin overview',
+              }),
             ),
             OutlinedButton(
               onPressed: () => context.go('/musicians'),
@@ -570,10 +657,10 @@ class _StatGrid extends StatelessWidget {
           _Stat('Accepted', '${dashboard.get("invites_accepted") ?? 0}', Icons.check_circle_outline),
           _Stat('Declined', '${dashboard.get("invites_declined") ?? 0}', Icons.cancel_outlined),
           _Stat('Awaiting a reply', '${dashboard.get("invites_pending") ?? 0}', Icons.hourglass_empty),
-          // A recruiter can post gigs too, so applicants to those gigs matter.
-          _Stat('Applicants awaiting decision', '${dashboard.get("applicants_awaiting_decision") ?? 0}', Icons.people_outline),
-          _Stat('My open gigs', '${dashboard.get("gigs_open") ?? 0}', Icons.mic_outlined),
-          _Stat('Total gigs', '${dashboard.get("gigs_total") ?? 0}', Icons.library_music_outlined),
+          _Stat('Recruitment requests', '${dashboard.get("recruitment_requests") ?? 0}', Icons.assignment_outlined),
+          _Stat('Pending placements', '${dashboard.get("pending_placements") ?? 0}', Icons.hourglass_top_outlined),
+          _Stat('Successful placements', '${dashboard.get("successful_placements") ?? 0}', Icons.verified_outlined),
+          _Stat('Recruitment fees', formatPeso(dashboard.getD("recruitment_fees_total")), Icons.receipt_long_outlined),
         ],
     };
 

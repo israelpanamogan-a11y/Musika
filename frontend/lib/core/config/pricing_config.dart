@@ -1,8 +1,8 @@
-/// Year-1 pricing model for Musika.
+/// Musika's phased Year-1 pricing model.
 ///
-/// This is the single source of truth for every price and rule shown in the
-/// UI. The system does NOT process or store money; all values are proposed
-/// and informational for this academic prototype.
+/// The system does NOT process or store money. Phase 1 is free access; later
+/// phases are shown as planned and remain disabled until activated by an
+/// administrator. The public API is the source of truth for live phase state.
 library;
 
 import 'dart:math' as math;
@@ -11,61 +11,56 @@ class PricingConfig {
   static const bool paymentsEnabled = false;
 
   static const String academicNotice =
-      'Academic prototype. No payments are processed; prices are proposed.';
+      'Academic prototype. No payments are processed; prices and phases are proposed.';
 
   static const String currency = '₱';
   static const String freeForMusicians = 'Always free for musicians';
   static const String feePaidByVenue = 'paid by the venue';
   static const String year1 = 'Year 1';
 
-  // Booking success fee: 3% of the budget, clamped to ₱100–₱500.
-  static const double bookingFeeRate = 0.03;
-  static const int bookingFeeMin = 100;
-  static const int bookingFeeMax = 500;
+  // Phase 3: 3% venue-only booking fee.
+  static const double phase3BookingFeeRate = 0.03;
+  static const int phase3BookingFeePercent = 3;
+
+  // Free Venue Account allowance.
+  static const int freeMonthlyPostings = 2;
+
   static const double maxBudget = 1000000;
 
-  // Founding Venue Pass (Months 1–2).
+  // Founding Venue Pass.
   static const int foundingVenuePass = 299;
-  static const int foundingFreeBoosts = 2;
+  static const int passDurationDays = 30;
 
-  // Featured boosts (from Month 3).
+  // Phase 2: optional promotions.
   static const int boost7Days = 199;
   static const int boost30Days = 499;
   static const int genreSpotlight = 299;
-  static const int foundingBoostValue = boost7Days * foundingFreeBoosts; // 398
 
-  // Optional plans, launched only after repeat usage.
+  // Phase 4: proposed subscriptions.
   static const int musicianPro = 99;
-  static const int venueStarter = 499;
   static const int venuePro = 999;
   static const int recruiter = 799;
 
-  // Later: in-app payment after about 50+ bookings a month.
+  // Phase 5 activation condition.
   static const int laterBookingThreshold = 50;
-  static const double laterVenueRate = 0.03;
-  static const double laterMusicianRate = 0.02;
-  static const int laterMusicianFreeGigs = 3;
 
   // Worked example used on the pricing page.
-  static const int exampleGigBudget = 6000;
-  static const int exampleBookingFee = 180;
-  static const int exampleVenueTotal = 6180;
+  static const int exampleGigBudget = 5000;
+  static const int examplePhase3Fee = 150;
+  static const int examplePhase3Total = 5150;
 }
 
-/// The venue-only booking success fee for a gig budget.
+/// The booking fee for a budget at a given percentage.
 ///
-/// 3% of the budget, rounded to the nearest peso, then clamped between
-/// ₱100 and ₱500. A ₱0 budget therefore still shows the ₱100 minimum.
-int bookingFee(num budget) {
+/// Phase 1/2 use 0%, so the fee is zero. Phase 3 uses the configured 3%.
+int bookingFee(num budget, {double percent = 0}) {
   final safe = budget.isFinite ? math.max(0, budget) : 0;
-  final raw = (safe * PricingConfig.bookingFeeRate).round();
-  return raw
-      .clamp(PricingConfig.bookingFeeMin, PricingConfig.bookingFeeMax)
-      .toInt();
+  if (percent <= 0) return 0;
+  return (safe * percent / 100).round();
 }
 
-/// What the venue pays in total for a gig: budget + booking fee.
-int venueTotal(num budget) {
+/// What the venue pays in total: budget + booking fee.
+num venueTotal(num budget, {double percent = 0}) {
   final safe = budget.isFinite ? math.max(0, budget) : 0;
-  return safe.round() + bookingFee(safe);
+  return safe + bookingFee(safe, percent: percent);
 }

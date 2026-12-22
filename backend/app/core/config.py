@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     # bytes are read, not taken from the client's Content-Length header.
     photo_max_bytes: int = 2 * 1024 * 1024  # 2 MB
 
+    # Bulk Talent Search payments. "dev" is a server-side local-only provider;
+    # production must use a real provider such as "paymongo".
+    payment_provider: str = "dev"
+    paymongo_secret_key: str = ""
+    paymongo_public_key: str = ""
+    paymongo_webhook_secret: str = ""
+    payment_webhook_secret: str = "musika-dev-payment-webhook-secret"
+    payment_success_url: str = ""
+    payment_cancel_url: str = ""
+
     @field_validator("database_url", mode="before")
     @classmethod
     def _force_async_driver(cls, value: str) -> str:
@@ -88,6 +98,12 @@ class Settings(BaseSettings):
             raise RuntimeError("SECRET_KEY must be at least 32 bytes (HS256 requires 256 bits).")
         if self.cors_origins == ["*"]:
             raise RuntimeError("CORS_ORIGINS must list your real web domain in production (e.g. [\"https://musika.ph\"])." )
+        if self.payment_provider == "dev":
+            raise RuntimeError("PAYMENT_PROVIDER must not be 'dev' in production.")
+        if self.payment_provider == "paymongo" and not self.paymongo_secret_key:
+            raise RuntimeError("PAYMONGO_SECRET_KEY is required when PAYMENT_PROVIDER=paymongo.")
+        if not self.payment_webhook_secret or self.payment_webhook_secret == "musika-dev-payment-webhook-secret":
+            raise RuntimeError("PAYMENT_WEBHOOK_SECRET must be a strong secret in production.")
 
 
 @lru_cache

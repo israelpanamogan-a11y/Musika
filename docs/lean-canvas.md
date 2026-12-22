@@ -27,7 +27,7 @@ Hypothetical tagline: **Good music. Great people. Find your mix.** Currency: PHP
 
 | 5. Channels | 6. Revenue Streams — *proposed, not implemented* |
 | --- | --- |
-| TikTok/IG reels of booked gigs · Messenger/FB music groups · campus & barangay music orgs · QR posters at venues · Web-first (Flutter web, mobile-friendly; native app later) | *Hypothetical only:* 1) Founding Venue Pass ₱299 (Months 1–2) 2) Featured boosts ₱199 / ₱499 / ₱299 3) Venue-only booking fee 3% (₱100–₱500) from Month 6 4) Later: Musician Pro, venue/recruiter plans, in-app payment 3% venue + 2% musician |
+| TikTok/IG reels of booked gigs · Messenger/FB music groups · campus & barangay music orgs · QR posters at venues · Web-first (Flutter web, mobile-friendly; native app later) | *Hypothetical only:* 1) Phase 1 free access plus optional 30-day Founding Venue Pass ₱299 2) Phase 2 boosts ₱199 / ₱499 / ₱299 (planned) 3) Phase 3 venue-only 3% booking fee, off by default 4) Phase 4 Musician Pro / Venue Pro / Recruiter subscriptions (planned) 5) Phase 5 payments only after 50+ monthly bookings and a verified payment integration 6) Fixed ₱175 recruitment success fee per verified successful placement, paid by the agreed recruiter/client payer |
 
 | 7. Cost Structure | 8. Key Metrics |
 | --- | --- |

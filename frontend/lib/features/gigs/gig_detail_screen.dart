@@ -27,6 +27,8 @@ class GigDetailScreen extends ConsumerStatefulWidget {
 class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
   final _msg = TextEditingController();
   final _demo = TextEditingController();
+  String? _profileDemo;
+  bool _demoTouched = false;
   bool _applying = false;
   String? _applyMsg;
   bool _applyOk = false;
@@ -37,6 +39,7 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadProfileDemo();
   }
 
   @override
@@ -57,8 +60,16 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
         // request goes out as soon as the gig says whose it is.
         if (user != null && g.clientId == user.id) {
           _appsFuture = dio
-              .get('/gigs/${widget.gigId}/applications', queryParameters: {'limit': 50})
-              .then((a) => pageFrom(a.data as Map<String, dynamic>, GigApplication.fromJson).items);
+              .get(
+                '/gigs/${widget.gigId}/applications',
+                queryParameters: {'limit': 50},
+              )
+              .then(
+                (a) => pageFrom(
+                  a.data as Map<String, dynamic>,
+                  GigApplication.fromJson,
+                ).items,
+              );
         }
         return g;
       });
@@ -68,10 +79,39 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
   void _loadApps() {
     final dio = ref.read(dioProvider);
     setState(() {
-      _appsFuture = dio.get('/gigs/${widget.gigId}/applications', queryParameters: {'limit': 50}).then(
-            (r) => pageFrom(r.data as Map<String, dynamic>, GigApplication.fromJson).items,
+      _appsFuture = dio
+          .get(
+            '/gigs/${widget.gigId}/applications',
+            queryParameters: {'limit': 50},
+          )
+          .then(
+            (r) => pageFrom(
+              r.data as Map<String, dynamic>,
+              GigApplication.fromJson,
+            ).items,
           );
     });
+  }
+
+  /// Reuse the musician's profile demo instead of asking for it again.
+  Future<void> _loadProfileDemo() async {
+    final user = ref.read(authProvider).valueOrNull?.user;
+    if (user?.role != 'musician') return;
+    try {
+      final res = await ref.read(dioProvider).get('/profile/me');
+      final demo = (res.data as Map<String, dynamic>)['demo_link']
+          ?.toString()
+          .trim();
+      if (!mounted || demo == null || demo.isEmpty) return;
+      setState(() {
+        _profileDemo = demo;
+        if (!_demoTouched && _demo.text.trim().isEmpty) {
+          _demo.text = demo;
+        }
+      });
+    } on DioException {
+      // Applying still works without a profile demo.
+    }
   }
 
   Future<void> _apply() async {
@@ -80,10 +120,15 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
       _applyMsg = null;
     });
     try {
-      await ref.read(dioProvider).post('/gigs/${widget.gigId}/applications', data: {
-        'message': _msg.text.trim(),
-        'demo_link': _demo.text.trim().isEmpty ? null : _demo.text.trim(),
-      });
+      final demo = _demo.text.trim().isNotEmpty
+          ? _demo.text.trim()
+          : (_demoTouched ? null : _profileDemo);
+      await ref
+          .read(dioProvider)
+          .post(
+            '/gigs/${widget.gigId}/applications',
+            data: {'message': _msg.text.trim(), 'demo_link': demo},
+          );
       setState(() {
         _applyOk = true;
         _applyMsg = 'Application sent — see "My applications" for status.';
@@ -106,13 +151,22 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
     try {
       await dio.post('/applications/$appId/$action');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(action == 'accept' ? 'Accepted — gig is now booked.' : 'Rejected.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              action == 'accept'
+                  ? 'Accepted — gig is now booked.'
+                  : 'Rejected.',
+            ),
+          ),
+        );
       }
       _load();
       _loadApps();
     } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseDioError(e).message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(parseDioError(e).message)));
       }
     }
   }
@@ -123,7 +177,8 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
       _load();
     } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseDioError(e).message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(parseDioError(e).message)));
       }
     }
   }
@@ -134,7 +189,8 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
       _load();
     } on DioException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(parseDioError(e).message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(parseDioError(e).message)));
       }
     }
   }
@@ -234,6 +290,17 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
           }
           final g = snap.data!;
           final isOwner = user != null && g.clientId == user.id;
+          final feeRate = g.bookingFeeRate ?? 0;
+          final feeEnabled = feeRate > 0 || (g.bookingFee ?? 0) > 0;
+          final feePercent = feeRate % 1 == 0
+              ? feeRate.toStringAsFixed(0)
+              : feeRate.toStringAsFixed(1);
+          final feeAmount = (g.bookingFee ??
+                  bookingFee(g.budget, percent: feeRate))
+              .toDouble();
+          final venueAmount =
+              (g.venueTotal ?? (g.budget + feeAmount)).toDouble();
+          final musicianAmount = (g.musicianReceives ?? g.budget).toDouble();
 
           // The venue's page lists its applicants straight away, like the
           // reference. The request goes out once the signed-in user is known.
@@ -246,11 +313,16 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
           final facts = <Widget>[
             _Fact(label: 'Budget', value: formatPeso(g.budget)),
             _Fact(
-              label: 'Booking fee (venue)',
-              value: formatPeso(bookingFee(g.budget)),
+              label: feeEnabled
+                  ? 'Booking fee ($feePercent%, venue)'
+                  : 'Booking fee (not active)',
+              value: formatPeso(feeAmount),
             ),
             if (isOwner)
-              _Fact(label: 'Status', child: StatusChip(status: g.status))
+              _Fact(
+                label: 'Status',
+                child: StatusChip(status: g.status),
+              )
             else
               _Fact(label: 'Date', value: formatDayLabel(g.date)),
             if (isOwner)
@@ -269,7 +341,7 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
                   if (g.date != null) formatDayLabel(g.date),
                 ].join(' · ')
               : 'Posted by ${g.clientName ?? 'Organizer'} · '
-                  '${g.location.isEmpty ? 'Metro Manila' : g.location}';
+                    '${g.location.isEmpty ? 'Metro Manila' : g.location}';
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,6 +413,16 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
                       ),
                       const SizedBox(height: 14),
                       const AcademicPriceNotice(compact: true),
+                      const SizedBox(height: 18),
+                      _PaymentBreakdown(
+                        status: g.status,
+                        feePercent: feePercent,
+                        feeEnabled: feeEnabled,
+                        musicianFee: musicianAmount,
+                        bookingFee: feeAmount,
+                        venueTotal: venueAmount,
+                        confirmed: g.bookingFeeConfirmed,
+                      ),
                       if (g.description.isNotEmpty) ...[
                         const SizedBox(height: 20),
                         Text(
@@ -403,7 +485,9 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
               ],
 
               // ---- musician: the application form ---------------------
-              if (!isOwner && g.status == 'open' && user?.role == 'musician') ...[
+              if (!isOwner &&
+                  g.status == 'open' &&
+                  user?.role == 'musician') ...[
                 const SizedBox(height: 22),
                 Card(
                   key: const Key('applyCard'),
@@ -430,7 +514,8 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
                           key: const Key('applyMessage'),
                           maxLines: 4,
                           decoration: const InputDecoration(
-                            hintText: 'Tell the venue why you are the right fit.',
+                            hintText:
+                                'Tell the venue why you are the right fit.',
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -439,10 +524,23 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
                         TextField(
                           controller: _demo,
                           key: const Key('applyDemo'),
+                          onChanged: (_) => _demoTouched = true,
                           decoration: const InputDecoration(
                             hintText: 'https://youtube.com/@your-demo',
                           ),
                         ),
+                        if (_profileDemo != null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Prefilled from your profile. Change it only if this gig needs a different demo.',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 11.5,
+                              height: 1.4,
+                              color: MusikaColors.muted,
+                            ),
+                          ),
+                        ],
                         if (_applyMsg != null) ...[
                           const SizedBox(height: 14),
                           Text(
@@ -450,7 +548,9 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
                             style: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 13.5,
-                              color: _applyOk ? const Color(0xFF5CF0BC) : const Color(0xFFFF9296),
+                              color: _applyOk
+                                  ? const Color(0xFF5CF0BC)
+                                  : const Color(0xFFFF9296),
                             ),
                           ),
                           if (_applyOk)
@@ -463,7 +563,9 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
                         ElevatedButton(
                           key: const Key('applySubmit'),
                           onPressed: _applying ? null : _apply,
-                          child: _applying ? const Text('Sending...') : const Text('Apply now'),
+                          child: _applying
+                              ? const Text('Sending...')
+                              : const Text('Apply now'),
                         ),
                       ],
                     ),
@@ -526,6 +628,163 @@ class _GigDetailScreenState extends ConsumerState<GigDetailScreen> {
   }
 }
 
+/// The full venue/musician split, so the fee is unambiguous before a booking.
+class _PaymentBreakdown extends StatelessWidget {
+  final String status;
+  final String feePercent;
+  final bool feeEnabled;
+  final double musicianFee;
+  final double bookingFee;
+  final double venueTotal;
+  final bool confirmed;
+
+  const _PaymentBreakdown({
+    required this.status,
+    required this.feePercent,
+    required this.feeEnabled,
+    required this.musicianFee,
+    required this.bookingFee,
+    required this.venueTotal,
+    required this.confirmed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cancelled = status == 'cancelled';
+    final badge = !feeEnabled
+        ? 'No fee in this phase'
+        : cancelled
+            ? 'Refunded if cancelled'
+            : confirmed
+                ? 'Confirmed fee'
+                : 'Estimated fee';
+
+    return Container(
+      key: const Key('paymentBreakdown'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: MusikaColors.bgSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: MusikaColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Payment breakdown',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: MusikaColors.text,
+                  ),
+                ),
+              ),
+              Text(
+                badge,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: MusikaColors.muted2,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _BreakdownRow('Agreed musician fee', formatPeso(musicianFee)),
+          _BreakdownRow(
+            feeEnabled
+                ? 'Booking fee ($feePercent%)'
+                : 'Booking fee (not active in this phase)',
+            formatPeso(bookingFee),
+          ),
+          _BreakdownRow(
+            'Total payable by venue',
+            formatPeso(venueTotal),
+            strong: true,
+          ),
+          _BreakdownRow(
+            'Musician receives',
+            formatPeso(musicianFee),
+            strong: true,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            feeEnabled
+                ? 'The venue pays the fee on top of the agreed fee. Musicians keep '
+                    '100% of their compensation.'
+                : 'No booking fee is charged in the current phase. The venue pays '
+                    'only the agreed musician fee.',
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 11.5,
+              height: 1.45,
+              color: MusikaColors.muted,
+            ),
+          ),
+          if (cancelled && feeEnabled) ...[
+            const SizedBox(height: 5),
+            const Text(
+              'This booking was cancelled, so the fee is refunded.',
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                height: 1.45,
+                color: Color(0xFF5CF0BC),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BreakdownRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool strong;
+
+  const _BreakdownRow(this.label, this.value, {this.strong = false});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: strong ? 13 : 12.5,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
+              height: 1.4,
+              color: strong ? MusikaColors.text : MusikaColors.muted,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: strong ? 14 : 13,
+            fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+            color: MusikaColors.text,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// One fact from the reference's fact row: a quiet label above a loud value.
 class _Fact extends StatelessWidget {
   final String label;
@@ -535,33 +794,33 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12.5,
+          color: MusikaColors.muted,
+        ),
+      ),
+      const SizedBox(height: 6),
+      child ??
           Text(
-            label,
+            value ?? '',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontFamily: 'Inter',
-              fontSize: 12.5,
-              color: MusikaColors.muted,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.6,
+              color: MusikaColors.text,
             ),
           ),
-          const SizedBox(height: 6),
-          child ??
-              Text(
-                value ?? '',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
-                  color: MusikaColors.text,
-                ),
-              ),
-        ],
-      );
+    ],
+  );
 }
 
 class _Label extends StatelessWidget {
@@ -570,14 +829,14 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        text,
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: MusikaColors.muted,
-        ),
-      );
+    text,
+    style: const TextStyle(
+      fontFamily: 'Inter',
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: MusikaColors.muted,
+    ),
+  );
 }
 
 /// The small "← Back to…" link above the title.
@@ -588,30 +847,30 @@ class _BackLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          foregroundColor: MusikaColors.accent,
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    onPressed: onTap,
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      foregroundColor: MusikaColors.accent,
+      minimumSize: Size.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.arrow_back, size: 15, color: MusikaColors.accent),
+        const SizedBox(width: 7),
+        Text(
+          label,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: MusikaColors.accent,
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.arrow_back, size: 15, color: MusikaColors.accent),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: MusikaColors.accent,
-              ),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 }
 
 /// One applicant: who they are, what they wrote, and the decision.
@@ -633,6 +892,13 @@ class _ApplicantCard extends StatelessWidget {
     final a = application;
     final name = a.musicianName ?? 'Musician';
     final waiting = a.status == 'pending' && gig.status == 'open';
+    final feeRate = gig.bookingFeeRate ?? 0;
+    final feeEnabled = feeRate > 0 || (gig.bookingFee ?? 0) > 0;
+    final feePercent = feeRate % 1 == 0
+        ? feeRate.toStringAsFixed(0)
+        : feeRate.toStringAsFixed(1);
+    final feeAmount =
+        gig.bookingFee ?? bookingFee(gig.budget, percent: feeRate);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -707,7 +973,12 @@ class _ApplicantCard extends StatelessWidget {
           if (waiting) ...[
             const SizedBox(height: 14),
             Text(
-              'Booking fee if you accept: ${formatPeso(bookingFee(gig.budget))} — paid by the venue, informational only.',
+              feeEnabled
+                  ? 'Booking fee if you accept: ${formatPeso(feeAmount)} '
+                      '($feePercent%) — paid by the venue on top, never '
+                      'deducted from your fee.'
+                  : 'No booking fee in the current phase. You receive 100% of '
+                      'the agreed gig budget.',
               style: const TextStyle(
                 fontFamily: 'Inter',
                 fontSize: 12,
@@ -732,7 +1003,9 @@ class _ApplicantCard extends StatelessWidget {
                 onPressed: () => context.go('/musicians/${a.musicianId}'),
                 child: const Text('View profile'),
               ),
-              if (a.status == 'accepted' && gig.status == 'completed' && gig.canReview)
+              if (a.status == 'accepted' &&
+                  gig.status == 'completed' &&
+                  gig.canReview)
                 OutlinedButton(
                   onPressed: () => context.push('/gigs/${gig.id}/review'),
                   child: const Text('Leave a review'),

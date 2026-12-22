@@ -65,17 +65,23 @@ async def test_my_gigs_returns_only_your_own(api):
     await _make_gig(api, ctoken, "Mine one")
     await _make_gig(api, ctoken, "Mine two")
     await _make_gig(api, c2token, "Someone else's")
-    await _make_gig(api, rtoken, "Recruiter gig")
 
     r = await api.client.get("/api/v1/gigs", params={"mine": True}, headers=_auth(ctoken))
     assert r.status_code == 200, r.text
     titles = sorted(g["title"] for g in r.json()["items"])
     assert titles == ["Mine one", "Mine two"], titles
 
-    # A recruiter can post gigs too, so they have their own list.
+    # Standard gigs belong to client/venue accounts. A recruiter uses the
+    # separate recruitment placement and bulk-search tools instead.
+    r = await api.client.post(
+        "/api/v1/gigs",
+        json={"title": "Recruiter gig", "budget": "5000"},
+        headers=_auth(rtoken),
+    )
+    assert r.status_code == 403, r.text
     r = await api.client.get("/api/v1/gigs", params={"mine": True}, headers=_auth(rtoken))
     assert r.status_code == 200, r.text
-    assert [g["title"] for g in r.json()["items"]] == ["Recruiter gig"]
+    assert r.json()["items"] == []
 
     # A musician has posted nothing.
     await _signup(api, "m@test.ph")

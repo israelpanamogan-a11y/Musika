@@ -25,11 +25,15 @@ import asyncpg  # noqa: E402
 import pytest  # noqa: F401,E402
 import pytest_asyncio  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
+import sqlalchemy as sa  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
 
 import app.models  # noqa: F401,E402  (register every model on Base.metadata)
 import app.core.deps as _deps  # noqa: E402
+from app.core.bulk_search import ensure_bulk_packages  # noqa: E402
 from app.core.config import settings  # noqa: E402
+from app.core.membership import ensure_membership_plans  # noqa: E402
+from app.core.monetization import default_config  # noqa: E402
 from app.core.deps import get_session  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.main import create_app  # noqa: E402
@@ -97,9 +101,23 @@ async def api(isolated_upload_dir):
 
     async with engine.begin() as conn:
         await conn.run_sync(lambda sync_conn: Base.metadata.drop_all(sync_conn, checkfirst=True))
+        # Native enum types survive drop_all. Recreate them so a newly added
+        # role (for example `admin`) is present in a reused test database.
+        for type_name in ("user_role", "gig_status", "application_status", "invite_status"):
+            await conn.execute(sa.text(f"DROP TYPE IF EXISTS {type_name} CASCADE"))
         await conn.run_sync(lambda sync_conn: Base.metadata.create_all(sync_conn))
+    # The DDL invalidates cached prepared statements on the DDL connection.
+    # Start the test pool on fresh connections.
+    await engine.dispose()
+    engine = create_async_engine(settings.database_url)
 
     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async with factory() as session:
+        session.add(default_config())
+        await session.commit()
+    async with factory() as session:
+        await ensure_bulk_packages(session)
+        await ensure_membership_plans(session)
     app = create_app()
 
     async def override_get_session():

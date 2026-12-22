@@ -1,14 +1,16 @@
+import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import require_roles, write_rate_limit
 from app.core.errors import AppError
+from app.core.recruitment import audit as recruitment_audit
 from app.db.session import get_session
-from app.models import Invite, User
+from app.models import BulkSearchInvitation, Invite, RecruitmentPlacement, User
 from app.schemas.invites import InviteCreate, InviteOut, InvitePage
 
 router = APIRouter(tags=["invites"])
@@ -115,6 +117,34 @@ async def accept_invite(
     if invite.status != "sent":
         raise AppError("conflict", "This invite has already been answered.", 409)
     invite.status = "accepted"
+    await db.execute(
+        update(BulkSearchInvitation)
+        .where(
+            BulkSearchInvitation.invite_id == invite.id,
+            BulkSearchInvitation.status == "pending",
+        )
+        .values(status="accepted")
+    )
+    placement = (
+        await db.execute(
+            select(RecruitmentPlacement)
+            .where(RecruitmentPlacement.invite_id == invite.id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if placement is not None and placement.status == "pending_musician":
+        old = placement.status
+        placement.status = "pending_client"
+        placement.musician_accepted_at = dt.datetime.now(dt.timezone.utc)
+        db.add(
+            recruitment_audit(
+                placement,
+                current_user.id,
+                "musician_accepted_via_invite",
+                old,
+                placement.status,
+            )
+        )
     await db.commit()
     await db.refresh(invite)
     return await _invite_out(db, invite)
@@ -140,6 +170,33 @@ async def decline_invite(
     if invite.status != "sent":
         raise AppError("conflict", "This invite has already been answered.", 409)
     invite.status = "declined"
+    await db.execute(
+        update(BulkSearchInvitation)
+        .where(
+            BulkSearchInvitation.invite_id == invite.id,
+            BulkSearchInvitation.status == "pending",
+        )
+        .values(status="declined")
+    )
+    placement = (
+        await db.execute(
+            select(RecruitmentPlacement)
+            .where(RecruitmentPlacement.invite_id == invite.id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if placement is not None and placement.status == "pending_musician":
+        old = placement.status
+        placement.status = "declined"
+        db.add(
+            recruitment_audit(
+                placement,
+                current_user.id,
+                "musician_declined_via_invite",
+                old,
+                placement.status,
+            )
+        )
     await db.commit()
     await db.refresh(invite)
     return await _invite_out(db, invite)

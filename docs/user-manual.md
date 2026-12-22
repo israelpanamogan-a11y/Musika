@@ -100,7 +100,8 @@ an image, or it is too big, the screen says so and keeps your current photo.
 3. Click a gig to open it. You see the venue, date, location, budget and
    description.
 4. Click **Apply now**, write a short message (why you, when you are
-   available), optionally add a demo link → **Apply now**.
+   available), check the demo link prefilled from your profile (change it only
+   if this gig needs a different sample) → **Apply now**.
 
 Your application appears as **pending** under *My applications*.
 
@@ -167,11 +168,11 @@ client's rating of you.
 - **Recent activity** — your latest applications, invites and gigs, each with
   its status. **View all** opens the full list.
 
-A client sees **Post a gig** in place of **Edit profile**. A recruiter sees
-both **Post a gig** and **Find musicians**, because they can do both. The
-recruiter's numbers include **Applicants awaiting decision** for the gigs they
-posted as well as their invite counts. "Needs your reply" also works on a
-narrow screen: **My gigs** is in the account menu when the header collapses.
+A client sees **Post a gig** in place of **Edit profile**. A recruiter does not
+post standard gigs: the recruiter dashboard focuses on **Recruitment**,
+**Placements** and **Bulk Talent Search**. Only client/venue accounts receive
+gig applications. "Needs your reply" also works on a narrow screen: **My gigs**
+is in the client account menu when the header collapses.
 
 *Dashboard* shows pending / accepted / rejected applications, upcoming booked
 gigs, waiting invites, and your average rating and review count.
@@ -271,23 +272,82 @@ uploads straight away. **Remove** clears it.
 Open **Pricing** in the header or footer. The Year-1 model is:
 
 - **Musicians are free** and keep 100% of the agreed gig fee.
-- **Founding Venue Pass — ₱299 one-time** in Months 1–2 (founding badge +
-  2 free 7-day boosts, worth ₱398).
-- **Boosts from Month 3:** ₱199 for 7 days, ₱499 for 30 days, ₱299 for a genre
-  spotlight. A boost with zero applications in 7 days gets a free extra week.
-- **Booking fee from Month 6:** 3% of the budget, minimum ₱100, maximum ₱500,
-  paid by the venue only. Refunded if the gig is cancelled.
-- **Optional plans later:** Musician Pro ₱99/month, Venue Starter ₱499/month,
-  Venue Pro ₱999/month, Recruiter ₱799/month.
-- **Later:** in-app payment at 3% venue + 2% musician, first 3 musician gigs
-  free, after about 50+ bookings a month.
+- **Phase 1 — Initial growth (active):** free access for musicians and venues.
+  **No booking fee** is charged in this phase.
+- **Free Venue Account — ₱0.** Register, create a venue profile and post up to
+  **2 standard gigs per calendar month**. The allowance resets automatically.
+  Free accounts can receive applications and manage booking inquiries.
+- **Founding Venue Pass — ₱299 per 30 days.** Optional. Gives **unlimited**
+  standard postings, listing management and membership features. Renew after
+  30 days. Activation and renewal are simulated; no payment is processed. An
+  expired pass returns to the free tier.
+- **Phase 2 — Promotions (planned):** 7-Day Gig Boost ₱199, 30-Day Gig Boost
+  ₱499, Genre Spotlight ₱299. Optional and separate from posting. Not active in
+  this prototype.
+- **Phase 3 — Venue booking fee (implemented, off by default):** **3% of the
+  agreed gig budget**, paid by the venue only and added on top. Charged only on
+  a successfully confirmed booking. Musicians receive 100%. A confirmed booking
+  keeps its fee. There is no minimum/maximum clamp and no membership-tier
+  discount.
+- **Phase 4 — Memberships (manual verification):** Musician Pro ₱99, Venue Pro
+  ₱999, Recruiter Pro ₱799, each for 30 days. Request from the pricing page with
+  a GCash / bank reference; the plan activates after an admin verifies it.
+  Automatic renewal is not implemented.
+- **Phase 5 — Integrated payments (locked):** requires **50+ successful
+  bookings per month** and a verified payment integration. Not active; no
+  transaction is shown as paid or successful.
 
-The **booking fee calculator** on the Pricing page shows the fee, the total
-the venue pays and what the musician receives. The post-a-gig budget field and
-the gig detail page also show the estimated fee.
+The venue dashboard shows the **tier** (Free Venue Account or Founding Venue
+Pass), the monthly posting usage for free accounts, expiry dates and the
+activation/renewal button. When a free account reaches 2 postings, posting is
+blocked until the allowance resets or the pass is activated. The **booking fee
+calculator** on the Pricing page shows the current phase, lets you preview the
+Phase 3 3% rate, and shows the fee, the total the venue pays and what the
+musician receives. The post-a-gig budget field, applicant card and gig detail
+page also show the applicable rate or "not active" state.
 
-> Every price is proposed. The academic prototype does not process or store
-> money.
+> Every price and phase is proposed. The academic prototype does not process or
+> store money.
+
+### 4.8 Admin workspace
+
+Demo admin: **admin@musika.ph** / `password123`
+
+Admin sign-in lands on **Overview** at `/admin`. The sidebar has Overview,
+Payments, Users, Recruitment, Monetization and Audit log. On mobile the same
+items are behind a bottom bar and **More** sheet.
+
+**Overview** shows what needs attention: pending payments, placement disputes,
+suspended users and gigs with no applicants after seven days. It also shows
+growth, verified and pending revenue, recent admin activity, and the daily
+checklist.
+
+**Payments** is one queue for Bulk Talent Search purchases, ₱175 recruitment
+fees and 30-day memberships (Founding Venue Pass ₱299, Musician Pro ₱99, Venue
+Pro ₱999, Recruiter Pro ₱799). Open a row to see the payer, item, amount,
+submitted reference and waiting time. Enter the real reference and **Verify and
+activate**, or **Reject** with a required reason. Double verification returns a
+conflict; nothing is activated without a reference, and the prototype never
+shows a fake paid state. Membership requests are submitted from the pricing page
+or the venue dashboard and stay pending until verified.
+
+**Users** searches by name/email and filters by role or suspended status. Open
+an account to see its summary and recent activity. **Suspend** requires a reason,
+revokes every session and blocks login; **Reinstate** restores access. **Force
+logout** revokes the refresh token. An admin cannot suspend themselves or the
+last active admin, and never sees a password.
+
+**Audit log** is read-only: time, admin, action, target, summary and before/after
+values. It can be exported as CSV. There are no edit or delete controls.
+
+**Monetization** shows phase status, growth and revenue. Only **Phase 3** can be
+switched on in this prototype; its booking fee is **3%**, off by default. Phase 2,
+4 and 5 remain read-only because their checkout, billing and payment integrations
+are not implemented.
+
+**Recruitment** shows all ₱175 placements. Verify a successful placement, record
+the real fee reference, flag a dispute, or correct a record. Every action is
+written to the audit trail.
 
 ---
 
@@ -316,6 +376,67 @@ The **Your photo** card at the top of the dashboard is where you upload your
 own photo (JPEG, PNG or WebP, up to 2 MB). Click **Upload photo**, pick a
 file, and it uploads straight away. **Remove** clears it.
 
+### 5.4 Bulk Talent Search
+
+**Bulk search** is a one-time premium service, separate from a Recruitment
+Campaign. Packages:
+
+- **Basic** ₱499 — 30 shortlist profiles
+- **Advanced** ₱699 — 60 shortlist profiles
+- **Professional** ₱999 — 100 shortlist profiles
+
+Choose a package → review the order summary → **Create order**. The prototype
+has no online payment gateway, so the purchase shows **Pending payment** with a
+reference. An administrator verifies the real payment before the search credit
+activates. The frontend never marks a purchase as paid by itself.
+
+After verification, open **Bulk search** → **Start search**. In the search
+session you can:
+
+- filter by instrument/role, genre, city, province, region, experience,
+  availability and performance type
+- view real musician profiles and select up to the package limit
+- add selected musicians to the shortlist, remove them, and compare the
+  finalists
+- send structured recruitment invitations to the shortlist
+- monitor invitation statuses (pending, accepted, declined, expired)
+- download the shortlist as a CSV
+
+The profile data comes from the actual database. The export never includes
+private contact details.
+
+### 5.5 Recruitment placements and the ₱175 success fee
+
+Open **Recruitment** from the header or the recruiter dashboard card.
+
+To create a placement:
+
+1. Choose the hiring client and the musician.
+2. Enter the project, role, location, date, musician compensation,
+   requirements and message.
+3. Choose who pays the fixed **₱175 Recruitment Success Fee** — the recruiter
+   or the hiring client. It is never charged to the musician.
+4. Confirm the placement request. The fee is displayed before creation.
+
+The workflow is:
+
+1. Recruiter creates the placement → **pending musician**
+2. Musician accepts or declines in **Placements**
+3. Hiring client confirms the selection in **Placements**
+4. Recruiter marks the placement successful → **pending verification**
+5. Administrator verifies it → **successful**, fee **pending**
+6. Administrator records the real payment reference → fee **paid**
+
+The recruiter dashboard shows requests, discovered musicians, shortlisted
+musicians, successful and pending placements, total fees, pending fees and paid
+fees. The admin **Recruitment** screen shows all placements, verifies successes,
+records payment references, flags disputes and corrects records with an audit
+trail.
+
+The fee is recorded **once** per musician per recruitment opportunity. It is
+separate from the venue's 3% booking fee, Bulk Talent Search packages,
+Recruitment Campaigns and Recruiter Pro subscriptions.
+
 ---
 
 ## 6. Reference: all screens
@@ -337,6 +458,14 @@ file, and it uploads straight away. **Remove** clears it.
 | Pricing | `/pricing` | Year-1 prices, fee calculator, and the academic notice |
 | Dashboard | `/dashboard` | Role-specific counts, recent activity, and your photo |
 | My applications | `/applications/mine` | Track and withdraw applications |
+| Bulk Talent Search | `/bulk-search` | Recruiter packages, purchase history and previous searches |
+| Bulk search session | `/bulk-search/sessions/:id` | Filters, results, shortlist, comparison, invitations and CSV export |
+| Recruitment placements | `/recruitment` | Recruiter, musician and client placement workflow with the ₱175 fee |
+| Admin overview | `/admin` | Needs attention, growth, recent admin activity |
+| Admin payments | `/admin/payments` | Verify or reject bulk-search and recruitment payments |
+| Admin users | `/admin/users` | Search accounts, suspend, reinstate, force logout |
+| Admin audit | `/admin/audit` | Read-only action log with CSV export |
+| Admin recruitment | `/admin/recruitment` | Verify placements, monitor fees, flag disputes and audit corrections |
 | My profile | `/profile/me` | Edit your profile and upload your photo - artist fields for musicians, name / location / about for venues and labels |
 | Invites | `/invites/mine` | Accept or decline invites |
 

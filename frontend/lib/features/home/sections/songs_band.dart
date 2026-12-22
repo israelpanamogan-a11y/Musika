@@ -42,6 +42,8 @@ class SongsBand extends StatelessWidget {
                 final columns = c.maxWidth > 1000
                     ? 4
                     : (c.maxWidth > 640 ? 2 : 1);
+                const gap = 22.0;
+                final cardWidth = (c.maxWidth - gap * (columns - 1)) / columns;
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -49,14 +51,13 @@ class SongsBand extends StatelessWidget {
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
                     mainAxisSpacing: 22,
-                    crossAxisSpacing: 22,
-                    mainAxisExtent: 318,
+                    crossAxisSpacing: gap,
+                    // Square artwork + the text block below it.
+                    mainAxisExtent: cardWidth + 116,
                   ),
                   itemBuilder: (_, i) => SongCard(
                     artist: artists[i],
                     index: i,
-                    showDuration: true,
-                    artworkHeight: 210,
                   ),
                 );
               },

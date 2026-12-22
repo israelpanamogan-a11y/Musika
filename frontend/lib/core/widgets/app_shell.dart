@@ -58,20 +58,33 @@ class AppShell extends ConsumerWidget {
             _NavItem('Discover music', '/songs'),
             _NavItem('Pricing', '/pricing'),
           ]
-        : <_NavItem>[
+        : user.role == 'admin'
+            ? const <_NavItem>[
+                _NavItem('Admin', '/admin'),
+                _NavItem('Payments', '/admin/payments'),
+                _NavItem('Users', '/admin/users'),
+                _NavItem('Pricing', '/pricing'),
+              ]
+            : <_NavItem>[
             const _NavItem('Find gigs', '/gigs'),
             const _NavItem('Musicians', '/musicians'),
             const _NavItem('Dashboard', '/dashboard'),
+            if (user.role == 'recruiter')
+              const _NavItem('Recruitment', '/recruitment'),
+            if (user.role == 'client' || user.role == 'musician')
+              const _NavItem('Placements', '/recruitment'),
             if (user.role == 'musician')
               const _NavItem('My applications', '/applications/mine'),
-            if (user.role == 'client' || user.role == 'recruiter')
+            if (user.role == 'client')
               const _NavItem('My gigs', '/gigs/mine'),
+            if (user.role == 'recruiter')
+              const _NavItem('Bulk search', '/bulk-search'),
             const _NavItem('My profile', '/profile/me'),
             if (user.role == 'musician' || user.role == 'recruiter')
               const _NavItem('Invites', '/invites/mine'),
             const _NavItem('Pricing', '/pricing'),
           ];
-    final canPost = user?.role == 'client' || user?.role == 'recruiter';
+    final canPost = user?.role == 'client';
 
     return Scaffold(
       backgroundColor: MusikaColors.bg,
@@ -168,8 +181,10 @@ class AppShell extends ConsumerWidget {
                           ),
                           SizedBox(width: tiny ? 8 : 14),
                         ],
-                        const _AttentionBell(),
-                        const SizedBox(width: 10),
+                        if (user.role != 'admin') ...[
+                          const _AttentionBell(),
+                          const SizedBox(width: 10),
+                        ],
                         _UserMenu(user: user, compact: compact, tiny: tiny),
                       ],
                     ],
@@ -797,22 +812,52 @@ class _UserMenu extends ConsumerWidget {
       },
       itemBuilder: (_) => [
         if (compact) ...[
-          const PopupMenuItem(value: '/gigs', child: Text('Find gigs')),
-          const PopupMenuItem(value: '/musicians', child: Text('Musicians')),
-          const PopupMenuItem(value: '/dashboard', child: Text('Dashboard')),
-          if (user.role == 'musician')
+          if (user.role == 'admin') ...[
+            const PopupMenuItem(value: '/admin', child: Text('Admin overview')),
             const PopupMenuItem(
-              value: '/applications/mine',
-              child: Text('My applications'),
+              value: '/admin/payments',
+              child: Text('Payments'),
             ),
-          if (user.role == 'client' || user.role == 'recruiter')
-            const PopupMenuItem(value: '/gigs/mine', child: Text('My gigs')),
-          const PopupMenuItem(value: '/profile/me', child: Text('My profile')),
-          if (user.role == 'musician' || user.role == 'recruiter')
-            const PopupMenuItem(value: '/invites/mine', child: Text('Invites')),
-          if (user.role == 'client' || user.role == 'recruiter')
-            const PopupMenuItem(value: '/gigs/new', child: Text('Post gig')),
-          const PopupMenuItem(value: '/pricing', child: Text('Pricing')),
+            const PopupMenuItem(value: '/admin/users', child: Text('Users')),
+            const PopupMenuItem(
+              value: '/admin/monetization',
+              child: Text('Monetization'),
+            ),
+            const PopupMenuItem(value: '/admin/audit', child: Text('Audit log')),
+            const PopupMenuItem(value: '/pricing', child: Text('Pricing')),
+          ] else ...[
+            const PopupMenuItem(value: '/gigs', child: Text('Find gigs')),
+            const PopupMenuItem(value: '/musicians', child: Text('Musicians')),
+            const PopupMenuItem(value: '/dashboard', child: Text('Dashboard')),
+            if (user.role == 'recruiter')
+              const PopupMenuItem(
+                value: '/recruitment',
+                child: Text('Recruitment'),
+              ),
+            if (user.role == 'client' || user.role == 'musician')
+              const PopupMenuItem(
+                value: '/recruitment',
+                child: Text('Placements'),
+              ),
+            if (user.role == 'musician')
+              const PopupMenuItem(
+                value: '/applications/mine',
+                child: Text('My applications'),
+              ),
+            if (user.role == 'client')
+              const PopupMenuItem(value: '/gigs/mine', child: Text('My gigs')),
+            if (user.role == 'recruiter')
+              const PopupMenuItem(
+                value: '/bulk-search',
+                child: Text('Bulk talent search'),
+              ),
+            const PopupMenuItem(value: '/profile/me', child: Text('My profile')),
+            if (user.role == 'musician' || user.role == 'recruiter')
+              const PopupMenuItem(value: '/invites/mine', child: Text('Invites')),
+            if (user.role == 'client')
+              const PopupMenuItem(value: '/gigs/new', child: Text('Post gig')),
+            const PopupMenuItem(value: '/pricing', child: Text('Pricing')),
+          ],
           const PopupMenuDivider(),
         ],
         const PopupMenuItem(value: '__logout', child: Text('Log out')),
@@ -853,18 +898,34 @@ class SiteFooter extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // A musician has no gigs to post; the router would bounce them off
-    // /gigs/new, so offer their own applications instead.
+    // Only a client/venue posts standard gigs. Musicians get applications;
+    // recruiters get their placement and bulk-search tools.
     final role = ref.watch(authProvider).valueOrNull?.user?.role;
     final explore = <(String, String)>[
-      ('Hire musicians', '/musicians'),
-      ('Find gigs', '/gigs'),
-      ('Discover music', '/songs'),
-      ('Pricing', '/pricing'),
-      if (role == 'musician')
-        ('My applications', '/applications/mine')
-      else
-        ('Post a gig', '/gigs/new'),
+      if (role == 'admin') ...[
+        ('Admin overview', '/admin'),
+        ('Payments', '/admin/payments'),
+        ('Users', '/admin/users'),
+        ('Monetization', '/admin/monetization'),
+        ('Audit log', '/admin/audit'),
+        ('Pricing', '/pricing'),
+      ] else ...[
+        ('Hire musicians', '/musicians'),
+        ('Find gigs', '/gigs'),
+        ('Discover music', '/songs'),
+        ('Pricing', '/pricing'),
+        if (role == 'musician') ...[
+          ('Placements', '/recruitment'),
+          ('My applications', '/applications/mine'),
+        ] else if (role == 'recruiter') ...[
+          ('Recruitment', '/recruitment'),
+          ('Bulk talent search', '/bulk-search'),
+          ('Invites', '/invites/mine'),
+        ] else ...[
+          ('Placements', '/recruitment'),
+          ('Post a gig', '/gigs/new'),
+        ],
+      ],
     ];
 
     Widget col(String title, List<(String, String)> links) => Column(

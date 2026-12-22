@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/api/models.dart';
 import '../../../core/theme/musika_theme.dart';
-import '../../../core/utils/format.dart';
 import '../../../core/widgets/musika_motion.dart';
-import '../../../core/widgets/musika_widgets.dart';
-import '../widgets/art_tile.dart';
+import '../../../core/widgets/musician_card.dart' as cd;
 
 /// Section shell used by the dark bands: eyebrow + headline + optional link
 /// or action pill on the right.
@@ -115,151 +113,45 @@ class SectionHead extends StatelessWidget {
   }
 }
 
-/// A musician card, matching the reference: artwork with their initials, a
-/// badge, then the name and the trade line.
+/// A musician card: delegates to the shared [cd.MusicianCard] so every
+/// musician grid gets the spinning CD and ripple rings.
 class MusicianCard extends StatelessWidget {
   final Musician musician;
   final String badge;
   final VoidCallback onTap;
+
+  /// Uses the blue artwork palette instead of the green one.
+  final bool blue;
+
+  /// Spin on its own. When false, hovering still starts the motion.
+  final bool animate;
+
   const MusicianCard({
     super.key,
     required this.musician,
     required this.badge,
     required this.onTap,
+    this.blue = false,
+    this.animate = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final m = musician;
-    final trade = [
-      if (m.location.isNotEmpty) m.location,
-      if (m.genres.isNotEmpty) m.genres.first,
-    ].join(' · ');
+    final category = m.genres.isNotEmpty ? m.genres.first : 'Musician';
 
-    final card = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
+    return TiltOnHover(
+      maxTilt: 4,
+      child: cd.MusicianCard(
+        name: m.name,
+        city: m.location,
+        category: category,
+        statusLabel: badge,
+        variant:
+            blue ? cd.MusicianCardVariant.blue : cd.MusicianCardVariant.green,
+        animate: animate,
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TiltOnHover(
-              maxTilt: 4,
-              child: AspectRatio(
-                aspectRatio: 1.06,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ArtTile(
-                        variant: m.name.length,
-                        radius: BorderRadius.circular(14),
-                        rings: true,
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: Center(
-                        child: Text(
-                          initialsOf(m.name),
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 58,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -2,
-                            color: Color(0x3DFFFFFF),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xCC08120E),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: MusikaColors.accent.withValues(alpha: 0.30),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 4,
-                              height: 4,
-                              decoration: const BoxDecoration(
-                                color: MusikaColors.accent,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              badge.toUpperCase(),
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                                color: MusikaColors.accent,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 13),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    m.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: MusikaColors.text,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                if (m.available) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: const BoxDecoration(
-                      color: MusikaColors.accent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              trade,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12.5,
-                color: MusikaColors.muted,
-              ),
-            ),
-          ],
-        ),
       ),
     );
-    return HoverLift(child: card);
   }
 }

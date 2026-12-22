@@ -268,11 +268,7 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNothing);
     });
 
-    testWidgets('can post gigs too', (tester) async {
-      await pump(tester, const MyGigsScreen(), role: 'recruiter');
-      expect(find.text('My gigs'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Manage gig'), findsOneWidget);
-    });
+
   });
 
   group('the review button', () {

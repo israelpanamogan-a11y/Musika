@@ -4,7 +4,7 @@ This report records the automated verification performed on the system, plus
 the manual evaluation results. It is the evidence behind the claims in Chapter
 4 (Results) of the paper.
 
-**Tested build:** commit `main`, 19 November 2026
+**Tested build:** commit `main`, 8 December 2026
 **Environment:** Windows 11 · Python 3.12 · PostgreSQL 16 · Flutter 3.47
 (Dart 3.13) · API on `http://127.0.0.1:8001` · database `musika_api`
 
@@ -14,38 +14,43 @@ the manual evaluation results. It is the evidence behind the claims in Chapter
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Backend unit + integration | `pytest -q` | **82 passed**, 0 failed |
+| Backend unit + integration | `pytest -q` | **104 passed**, 0 failed |
 | Marketplace acceptance (end-to-end) | `python scripts/acceptance.py` | **21 / 21 passed** |
 | Auth acceptance (end-to-end) | `python scripts/acceptance_auth.py` | **9 / 9 passed** |
 | Feature audit (every endpoint the UI uses) | `python scripts/feature_audit.py` | **37 / 37 passed** |
 | Role matrix (every function each role has) | `python scripts/role_matrix.py` | **47 / 47 passed** |
 | Frontend widget tests | `flutter test test/widget_test.dart` | **8 passed**, 0 failed |
 | Frontend responsive tests | `flutter test test/responsive_test.dart` | **45 passed**, 0 failed |
-| Frontend access-control tests | `flutter test test/access_test.dart` | **31 passed**, 0 failed |
+| Frontend access-control tests | `flutter test test/access_test.dart` | **32 passed**, 0 failed |
 | Frontend photo-upload tests | `flutter test test/photo_test.dart` | **16 passed**, 0 failed |
-| Frontend dashboard tests | `flutter test test/dashboard_test.dart` | **9 passed**, 0 failed |
+| Frontend dashboard tests | `flutter test test/dashboard_test.dart` | **11 passed**, 0 failed |
 | Frontend applications tests | `flutter test test/applications_test.dart` | **8 passed**, 0 failed |
 | Frontend profile tests | `flutter test test/profile_test.dart` | **8 passed**, 0 failed |
 | Frontend invites tests | `flutter test test/invites_test.dart` | **7 passed**, 0 failed |
 | Frontend notification tests | `flutter test test/notifications_test.dart` | **8 passed**, 0 failed |
 | Frontend songs and logo tests | `flutter test test/songs_test.dart` | **7 passed**, 0 failed |
-| Frontend role-function tests | `flutter test test/role_functions_test.dart` | **14 passed**, 0 failed |
-| Frontend reachability tests | `flutter test test/ui_gaps_test.dart` | **6 passed**, 0 failed |
+| Frontend role-function tests | `flutter test test/role_functions_test.dart` | **13 passed**, 0 failed |
+| Frontend reachability tests | `flutter test test/ui_gaps_test.dart` | **7 passed**, 0 failed |
+| Frontend musician-card tests | `flutter test test/musician_card_test.dart` | **3 passed**, 0 failed |
+| Frontend admin monetization tests | `flutter test test/admin_monetization_test.dart` | **2 passed**, 0 failed |
+| Frontend admin operations tests | `flutter test test/admin_ops_test.dart` | **5 passed**, 0 failed |
+| Frontend bulk search tests | `flutter test test/bulk_search_test.dart` | **2 passed**, 0 failed |
+| Frontend recruitment-campaign tests | `flutter test test/recruitment_test.dart` | **3 passed**, 0 failed |
 | Frontend motion tests | `flutter test test/motion_test.dart` | **2 passed**, 0 failed |
 | Frontend motion-widget tests | `flutter test test/motion_widgets_test.dart` | **6 passed**, 0 failed |
-| Frontend pricing tests | `flutter test test/pricing_test.dart` | **5 passed**, 0 failed |
+| Frontend pricing tests | `flutter test test/pricing_test.dart` | **7 passed**, 0 failed |
 | Frontend navigation-indicator tests | `flutter test test/nav_indicator_test.dart` | **5 passed**, 0 failed |
 | Frontend static analysis | `flutter analyze` | **No issues found** |
 | Clean-setup verification | `python scripts/clean_setup_check.py` | **24 / 24 steps passed** |
 | Manual test cases | see `docs/manual-test-cases.md` | **37 / 37 passed** |
 
-**Total automated checks: 405** (82 + 21 + 9 + 37 + 47 + 185 + 24), plus 37 manual cases.
+**Total automated checks: 437** (99 + 21 + 9 + 37 + 47 + 200 + 24), plus 37 manual cases.
 
 ---
 
 ## 2. Backend test suite
 
-`pytest -q` - 82 passed in 312.60s. The suite creates and resets a dedicated
+`pytest -q` - 104 passed. The suite creates and resets a dedicated
 `musika_test` database for every test, so it never touches demo data.
 
 | Test file | Tests | What it covers |
@@ -57,13 +62,19 @@ the manual evaluation results. It is the evidence behind the claims in Chapter
 | `test_musicians.py` | 6 | Directory listing and filters, detail, 404, musician-only profile endpoint, profile update permissions |
 | `test_invites.py` | 3 | Invite creation, duplicate pending invite, self-invite, non-musician target, accept and decline, only the invited musician may respond |
 | `test_reviews.py` | 2 | Reviews from both sides after completion, rating recalculated, review before completion blocked, unrelated user blocked, duplicate review blocked, rating range enforced |
-| `test_dashboard.py` | 4 | Role-specific dashboard counts for musician, client and recruiter (including applicants on a recruiter's own gig), unauthenticated access blocked |
+| `test_dashboard.py` | 4 | Role-specific dashboard counts for musician, client and recruiter; recruiters see placement metrics and cannot post standard gigs; unauthenticated access blocked |
 | `test_permissions.py` | 2 | Non-owner cannot reject an application; wrong musician cannot decline an invite |
 | `test_rate_limits.py` | 4 | Write limits trip on post-gig and apply, the limit is per user rather than per IP, error envelope shape |
 | `test_database_url.py` | 9 | Managed-Postgres URLs (`?sslmode=require`, `?channel_binding=…`) are translated for asyncpg, and local URLs are left untouched |
 | `test_health.py` | 1 | `/health` reports the database as connected |
 | `test_my_gigs.py` | 5 | "My gigs" returns only the caller's gigs, needs a signed-in user, leaves the public board public, and only the venue and the booked musician are offered a review once the gig is completed |
 | `test_photos.py` | 15 | Profile photo upload and removal, the file being served back, the photo appearing on the profile, in the musician directory and on the venue's gigs, rejection of a non-image, of a mis-declared type, of an oversized file and of an empty file, a crafted filename not escaping the upload folder, replacing a photo deleting the old file, one user not affecting another, and all three roles being able to upload |
+| `test_membership.py` | 2 | A new venue starts free with 2 monthly postings; the third is blocked; activating the pass unlocks unlimited posting; expiry reverts to the free allowance |
+| `test_pricing.py` | 4 | Phase 1 has no fee, Phase 3 uses 3% with no old clamp, the fee is added on top, and a new gig exposes zero fee while Phase 1 is active |
+| `test_monetization.py` | 4 | Public phase status starts in Phase 1; admin access is restricted; growth/revenue stats are reported; Phase 3 can be activated and its fee is snapshotted; Phase 2/4/5 cannot be activated prematurely |
+| `test_recruitment.py` | 5 | The ₱175 success fee is created only after verified success, can be paid once, appears in recruiter/admin summaries, blocks duplicate opportunities, can be disputed/corrected with an audit trail, and is owner-protected |
+| `test_bulk_search.py` | 2 | Purchase stays pending until admin verification; one purchase starts one session; filters, shortlist limits, duplicate prevention, bulk invitations, status sync, CSV export and ownership checks work |
+| `test_admin_ops.py` | 5 | Overview and payment queue are admin-only; verify/reject activate or cancel a purchase, double-verify conflicts and audit rows are written; membership requests stay pending until admin verification then activate a plan; suspension blocks login and existing tokens, reinstate restores access; admins cannot suspend themselves and force-logout revokes the refresh token |
 
 ### What the suite is deliberately checking
 
@@ -147,11 +158,12 @@ This is the layer that answers "does every screen have real data behind it".
 
 ## 4. Frontend tests
 
-`flutter test` - 185 passed (8 widget + 45 responsive + 31 access-control + 16
-photo-upload + 9 dashboard + 8 applications + 8 profile + 7 invites + 8
-notifications + 7 songs + 14 role functions + 6 reachability + 2 motion + 6
-motion widgets + 5 pricing + 5 navigation-indicator). `flutter analyze` - no
-issues found.
+`flutter test` - 205 passed (8 widget + 45 responsive + 32 access-control + 16
+photo-upload + 11 dashboard + 8 applications + 8 profile + 7 invites + 8
+notifications + 7 songs + 13 role functions + 7 reachability + 3 musician card
++ 2 motion + 6 motion widgets + 7 pricing + 5 navigation-indicator + 2 admin
+monetization + 5 admin operations + 2 bulk search + 3 recruitment campaign).
+`flutter analyze` - no issues found.
 
 | Test | What it covers |
 | --- | --- |
@@ -164,17 +176,62 @@ issues found.
 | `status chips render` | Status labels render in their expected states |
 | `MusikaApp boots to home` | The application starts and the home route renders |
 
-### Pricing tests — 5 passed
+### Pricing tests — 7 passed
 
-`flutter test test/pricing_test.dart` covers the Year-1 model:
+`flutter test test/pricing_test.dart` covers the phased model:
 
-- `bookingFee` clamps: ₱0 → ₱100, ₱6,000 → ₱180, ₱15,000 → ₱450,
-  ₱50,000 → ₱500.
-- The Pricing page shows the Year-1 prices, the fair-for-both-sides example and
-  the academic notice.
-- The calculator updates the fee, the venue total and the musician amount.
+- Phase 1 has no booking fee: ₱5,000 → ₱0 and venue total ₱5,000.
+- The Phase 3 preview uses 3% with no old min/max clamp: ₱2,000 → ₱60,
+  ₱5,000 → ₱150, ₱10,000 → ₱300, ₱50,000 → ₱1,500.
+- The fee is added on top: ₱5,000 → ₱5,150.
+- The Pricing page shows the phased roadmap, both venue tiers, planned
+  promotions/subscriptions and the academic notice.
+- The calculator switches between the current 0% and Phase 3 3% preview and
+  updates the fee, venue total and musician amount.
 - The calculator rejects a budget above ₱1,000,000.
 - The Pricing page lays out at phone width without overflow.
+
+### Admin monetization tests — 2 passed
+
+`flutter test test/admin_monetization_test.dart` covers the admin-only screen:
+
+- Current phase, growth metrics, revenue cards and phase statuses render.
+- The Phase 3 toggle and rate save send the expected admin update payloads.
+
+### Admin operations tests — 5 passed
+
+`flutter test test/admin_ops_test.dart` covers the new admin surface:
+
+- Overview renders attention cards, growth tiles and audit activity.
+- Payments renders the pending item, reference, amount and 24h waiting tag.
+- Users renders the account list and active status.
+- User detail renders suspend, force-logout and reset actions plus recent activity.
+- Audit log renders the read-only entry and CSV export control.
+
+### Bulk search tests — 2 passed
+
+`flutter test test/bulk_search_test.dart` covers the recruiter workflow:
+
+- The three package cards render, and the order flow ends in a clearly marked
+  payment-pending state rather than a fake success.
+- The session page renders the advanced filters, real musician results,
+  shortlist capacity, selection counter and add-selected action.
+
+### Recruitment campaign tests — 3 passed
+
+`flutter test test/recruitment_test.dart` keeps the separate recruitment
+campaign/placement flow covered: the recruiter sees the fee summary and fixed
+₱175 fee, the new-placement dialog shows the fee before confirmation, and a
+musician can accept a pending placement.
+
+### Recruitment success-fee tests — 3 passed
+
+`flutter test test/recruitment_test.dart` covers the ₱175 workflow:
+
+- The recruiter sees the fee summary, fixed ₱175 per placement, placement card
+  and pending status.
+- The new-placement dialog displays the fee before confirmation.
+- A musician can accept a pending placement through the placement action.
 
 **Visual regression baselines.** The render tools in `frontend/tool/` draw
 every designed screen to PNG baselines in `frontend/tool/preview/`:
@@ -225,7 +282,7 @@ cancel / remove flow on the profile screen.
 The file picker is behind a provider (`photoPickerProvider`), so the widget
 tests swap in a fake instead of opening a real file dialog.
 
-### Dashboard tests — 9 passed
+### Dashboard tests — 11 passed
 
 `frontend/test/dashboard_test.dart` covers the dashboard for the three roles:
 the greeting and the profile card, the profile-strength bar and the advice
@@ -244,6 +301,8 @@ status pills.
 | `an activity row shows initials from the first two words` | "AUDIT loop gig" reads "AL", "Star Label PH" reads "SL" |
 | `the profile card offers the photo and profile actions` | The upload and edit buttons |
 | `a client is offered to post a gig instead of edit a profile` | The second button is role-appropriate |
+| `an active pass shows unlimited posting and the Phase 1 fee state` | The Founding Venue Pass card shows Active, unlimited postings and no booking fee in the current phase |
+| `a free venue shows the monthly posting usage and upgrade` | The Free Venue Account card shows 1 of 2 postings, the current no-fee state and the activation button |
 
 ### Applications tests — 8 passed
 
@@ -329,10 +388,10 @@ journeys interlocking the way they do in real life.
 | --- | --- | --- |
 | **musician** | Edit their profile · upload a photo · remove a photo · browse gigs · filter gigs by genre · apply with a message and demo link · see it under My applications · withdraw · apply again · see the invite under Invites · accept an invite · decline an invite · review the client | 18 / 18 |
 | **client** | Post a gig · see their own gig · list their own gigs · edit their gig · post a second gig · view the applicants · accept an applicant · see the gig booked · mark it complete · review the musician · cancel a gig | 14 / 14 |
-| **recruiter** | Browse the musician directory · filter the directory by genre · send an invite · track the invites they sent · send a second invite · see the musician's answer · post a gig · list their own gigs | 9 / 9 |
-| **guards** | A musician cannot post a gig · a client cannot send invites · a musician cannot see applicants · a musician has no gigs of their own · My gigs needs a signed-in user · a client cannot apply to a gig · a stranger cannot review | 6 / 6 |
+| **recruiter** | Browse the musician directory · filter the directory by genre · send an invite · track the invites they sent · send a second invite · see the musician's answer · cannot post a standard gig · see the recruiter dashboard | 9 / 9 |
+| **guards** | A musician cannot post a gig · a recruiter cannot post a standard gig · a client cannot send invites · a musician cannot see applicants · a musician has no gigs of their own · My gigs needs a signed-in user · a client cannot apply to a gig · a stranger cannot review | 6 / 6 |
 
-### Frontend role-function tests — 14 passed
+### Frontend role-function tests — 13 passed
 
 `frontend/test/role_functions_test.dart` checks that each role's screen
 actually offers the actions the table promises.
@@ -349,12 +408,11 @@ actually offers the actions the table promises.
 | `can accept or reject an applicant` | The buttons on each applicant |
 | `cannot apply to a gig` | No apply form for a client |
 | `can track the invites they sent` | A recruiter sees who they invited, and cannot answer it |
-| `can post gigs too` | A recruiter has their own gigs |
 | `is offered to the venue and the musician` | The review button for the two participants |
 | `is not offered to a stranger` | The review button is hidden from anyone else |
 | `says so once you have reviewed` | The review button becomes a confirmation |
 
-### Frontend reachability tests — 6 passed
+### Frontend reachability tests - 7 passed
 
 `frontend/test/ui_gaps_test.dart` checks that a function in the role table is
 not just present in the API but reachable by clicking. These are regressions
@@ -362,16 +420,17 @@ for gaps found in a role-by-role UI audit.
 
 | Test | Gap it closes |
 | --- | --- |
-| `the narrow account menu still offers My gigs` | "My gigs" was missing from the compact header below 900 px, so clients and recruiters could not manage their gigs on a tablet or phone |
+| `the narrow account menu still offers My gigs` | "My gigs" was missing from the compact client header below 900 px |
 | `a musician footer does not offer the forbidden Post a gig link` | The footer offered a link the router would only bounce a musician away from |
-| `a recruiter dashboard shows applicants and both actions` | Recruiters who post gigs had no applicant count and were offered "Find musicians" instead of "Post a gig" |
+| `a recruiter dashboard focuses on recruitment, not gig posting` | Recruiters no longer receive applicant/gig-posting actions; they see recruitment placement metrics instead |
 | `a completed application offers a direct Review action` | Musicians had to guess that "View gig" led to the review form; a Completed filter and Review button now lead straight there |
 | `All open gigs really filters on the server` | The button claimed to filter but only cleared the other filters; it now sends `status=open` |
 | `View applicants on the dashboard opens My gigs` | The dashboard card sent the client to the public board instead of their own gigs |
 
 The route guard tests in `access_test.dart` also cover `/gigs/mine` and
-`/gigs/:id/review`: the review form now requires a signed-in user, while both
-clients/recruiters and musicians are allowed in.
+`/gigs/:id/review`: standard gig posting and management are client-only, the
+review form requires a signed-in user, and musicians are allowed in for their
+own reviews.
 
 ### Responsive tests — 45 passed
 

@@ -1,6 +1,9 @@
+import decimal
 import uuid
 
 from pydantic import BaseModel
+
+from app.schemas.membership import VenueMembershipOut
 
 
 class DashboardProfile(BaseModel):
@@ -46,9 +49,24 @@ class DashboardOut(BaseModel):
     invites_accepted: int | None = None
     invites_declined: int | None = None
     invites_pending: int | None = None
+    recruitment_requests: int | None = None
+    musicians_discovered: int | None = None
+    shortlisted_musicians: int | None = None
+    successful_placements: int | None = None
+    pending_placements: int | None = None
+    recruitment_fees_total: decimal.Decimal | None = None
+    recruitment_fees_pending: decimal.Decimal | None = None
+    recruitment_fees_paid: decimal.Decimal | None = None
+
+    # client / musician placement prompts
+    recruitment_confirmations_pending: int | None = None
+    recruitment_placements_pending: int | None = None
 
     # the user's own profile (name, photo, how complete it is)
     profile: DashboardProfile | None = None
+
+    # simulated 30-day Founding Venue Pass, for client accounts
+    venue_membership: VenueMembershipOut | None = None
 
     # something is waiting for this user to answer
     reply_needed_count: int = 0

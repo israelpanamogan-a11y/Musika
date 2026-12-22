@@ -35,6 +35,16 @@ class GigOut(BaseModel):
     location: str
     date: dt.date | None
     budget: decimal.Decimal
+    #: Current Phase 3 percentage (0 when the phase is off).
+    booking_fee_rate: decimal.Decimal = decimal.Decimal("0")
+    #: Venue-only booking fee; zero while Phase 3 is disabled.
+    booking_fee: decimal.Decimal = decimal.Decimal("0")
+    #: Budget + booking fee, i.e. what the venue pays.
+    venue_total: decimal.Decimal = decimal.Decimal("0")
+    #: The musician's final compensation; always the agreed budget.
+    musician_receives: decimal.Decimal = decimal.Decimal("0")
+    #: True once the fee has been fixed by a confirmed booking.
+    booking_fee_confirmed: bool = False
     description: str
     status: str
     created_at: dt.datetime

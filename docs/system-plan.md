@@ -75,13 +75,14 @@ verified reviews, and no middleman.
 | --- | --- | --- |
 | **Musician** | Solo artists, bands, session players | Edit profile and photo, browse gigs, apply with a message and demo link, withdraw, accept/decline invites, review a client |
 | **Client** | Bars, venues, event organisers | Post and manage gigs, view applicants, accept/reject, mark complete, review the musician |
-| **Recruiter** | Labels, producers | Browse the musician directory, send invites, track responses, post gigs too |
+| **Recruiter** | Labels, producers | Browse the musician directory, send invites, track responses, run recruitment placements and Bulk Talent Search. Standard gigs belong to client/venue accounts. |
 
-**There is deliberately no admin role.** Every rule is enforced against a
-role: only the gig owner accepts, only musicians apply, reviews only after
-completion, and one account cannot touch another's photo. A back-office account
-that could bypass those rules would hide the permission model the project is
-meant to demonstrate.
+An **admin** role handles payments, monetization, users and audit records. It
+does not act as a musician, client or recruiter and does not bypass marketplace
+rules: only the gig owner accepts, only musicians apply, reviews only after
+completion, and one account cannot touch another's photo. Admin actions that
+hide, suspend or change money always require a reason and are written to the
+audit log. See `docs/admin-operations.md`.
 
 ---
 
@@ -108,11 +109,14 @@ meant to demonstrate.
 | **Applications** | Apply, withdraw, view my applications, accept, reject |
 | **Invites** | Send from the musician directory, view mine, accept, decline |
 | **Reviews** | 1–5 stars + comment after a completed gig, shown on profiles and gigs |
-| **Profiles** | Musician genres, bio, rate, availability, demo link; profile photo upload for all roles |
+| **Profiles** | Musician genres, bio, rate, availability, talent-search fields, demo link; profile photo upload for all roles |
+| **Bulk Talent Search** | One-time ₱499/₱699/₱999 recruiter packages; advanced filters, shortlist limits, comparison, bulk invitations and CSV export |
+| **Recruitment Campaign** | Separate ₱999-per-campaign promotion service (not bulk search); the existing placement workflow keeps its own ₱175 success-fee records |
+| **Admin** | Overview and needs-attention queue; unified bulk-search, recruitment and membership payment verification/rejection; user search, suspension, reinstatement and force logout; monetization controls; read-only audit log with CSV export |
 | **Dashboards** | Role-specific summary of what needs attention |
 | **Notifications** | Header bell with waiting items and recent activity |
 | **Discovery** | Musician directory, song discovery page, homepage sections |
-| **Pricing** | Public Year-1 pricing page: musicians free, Founding Venue Pass, boosts, venue-only booking fee, optional plans, fee calculator (informational — no payments processed) |
+| **Pricing** | Public phased pricing page: free growth phase, Free Venue Account (2 postings/month), 30-day Founding Venue Pass, planned promotions, Phase 3 venue-only 3% fee (off by default), planned subscriptions, Phase 5 payment gating, and a phase-aware calculator (informational — no payments processed) |
 | **Design** | Dark canvas, mint accent, pill actions, responsive layouts, reduced-motion support |
 
 ---
@@ -186,8 +190,8 @@ completion, and ownership checks on every write.
 
 | Suite | Result |
 | --- | --- |
-| Backend pytest | 82 passed |
-| Frontend widget tests | 169 passed |
+| Backend pytest | 104 passed |
+| Frontend widget tests | 205 passed |
 | API acceptance | 21/21 passed |
 | Auth acceptance | 9/9 passed |
 | Feature audit | 37/37 checks passed |
@@ -199,84 +203,122 @@ completion, and ownership checks on every write.
 ## 9. Revenue model — Year 1
 
 > **Proposed, not implemented.** The system handles no money. Every price is
-> informational only. The single source of truth is
-> `frontend/lib/core/config/pricing_config.dart`.
+> informational only. Live phase state comes from `GET /api/v1/monetization`;
+> defaults live in `frontend/lib/core/config/pricing_config.dart` and the
+> `monetization_config` database row.
 
 **Principle:** Musicians are free. Venues pay only when they get value.
 
-### 9.1 Year-1 timeline
+### 9.1 Phased timeline
 
-| Stage | When | Product / rule |
-| --- | --- | --- |
-| **Pilot** | Months 1–2 | Free for everyone. Optional Founding Venue Pass ₱299 one-time. |
-| **Boosts** | From Month 3 | ₱199 / 7 days; ₱499 / 30 days; ₱299 genre spotlight. |
-| **Booking fee** | From Month 6 | 3% of the budget, ₱100–₱500, venue only. |
-| **Plans** | After repeat usage | Musician Pro and venue/recruiter plans. |
-| **Later** | About 50+ bookings/month | In-app payment: 3% venue + 2% musician. |
+| Phase | When | Monetization | Prototype status |
+| --- | --- | --- | --- |
+| **1. Initial growth** | Months 1–2 | Free access; optional ₱299 Founding Venue Pass. No transaction commission. | **Active** |
+| **2. Optional promotions** | Months 3–5 | ₱199 / 7 days; ₱499 / 30 days; ₱299 genre spotlight. | Planned; not active |
+| **3. Venue booking fee** | Month 6 onward | **3% venue-only fee** on confirmed bookings. | Implemented; off by default |
+| **4. Subscriptions** | After repeat usage | Musician Pro, Venue Pro, Recruiter subscription. | Planned; not active |
+| **5. Payments** | 50+ bookings/month | Payment processing and commissions. | Locked; no payment integration |
 
-### 9.2 Founding Venue Pass — ₱299 one-time
+Each phase has its own activation status from `GET /api/v1/monetization`.
+Phase 3 is the only revenue feature that can be activated in this prototype.
 
-- Founding venue badge
-- 2 free 7-day boosts (worth ₱398)
-- Priority onboarding support
-- Optional, Months 1–2 only
+### 9.2 Free Venue Account — ₱0
 
-### 9.3 Featured boosts — from Month 3
+- Register and create a venue profile without a pass
+- Up to **2 standard gig postings per calendar month**
+- Receive applications and manage booking inquiries
+- No booking fee while Phase 1 is active
+- The allowance resets automatically each month
+- Existing gigs can still be edited and managed
 
-| Product | Price | What it does |
-| --- | ---: | --- |
-| Boost 7 days | **₱199** | Pins a gig for a week |
-| Boost 30 days | **₱499** | Pins for a month + genre highlight |
-| Genre spotlight | **₱299** | Features the gig in a genre row |
+### 9.3 Founding Venue Pass — ₱299 per 30 days
 
-If a boosted gig gets zero applications in 7 days, the boost is extended by
-7 days free.
+- Valid for 30 days from activation
+- **Unlimited** standard gig postings
+- Create and maintain the venue profile
+- Edit, manage and monitor every listing
+- Basic venue features plus membership-exclusive features
+- Must be renewed after 30 days to keep the pass benefits
+- Simulated activation/renewal; no payment is processed
 
-### 9.4 Booking success fee — from Month 6
+### 9.4 Phase 2 promotions — planned
 
-- **3%** of the gig budget
-- **Minimum ₱100**
-- **Maximum ₱500**
-- Paid by the **venue only**
-- Charged when a booking is confirmed
-- Refunded if the gig is cancelled
-- Musicians keep 100% in Year 1
+| Product | Price | Duration | Benefit |
+| --- | ---: | ---: | --- |
+| Boost 7 days | **₱199** | 7 days | Pins a gig for a week |
+| Boost 30 days | **₱499** | 30 days | Pins for a month + genre highlight |
+| Genre spotlight | **₱299** | 30 days | Features the gig in a genre row |
+
+Optional and separate from posting. Checkout is not active until a verified
+promotion payment flow exists.
+
+### 9.5 Phase 3 venue booking fee — implemented, off by default
+
+- **3%** of the agreed gig budget
+- Paid by the **venue only**, added on top of the musician's fee
+- Charged only when a booking is confirmed
+- No charge for applications, inquiries or unsuccessful bookings
+- Musicians keep 100% of the agreed fee
+- Calculated by the server; no manual editing
+- A confirmed booking keeps the fee it was booked under
+- Applies to **client/venue postings**; recruiter accounts do not post standard
+  gigs and are monetized through recruitment placements and Bulk Talent Search
+- **No minimum/maximum clamp and no membership-tier discount**
+- The earlier 6%/5% trial is retired and is not combined with this phase
 
 Examples:
 
-| Budget | Fee | Venue pays | Musician receives |
+| Budget | 3% fee | Venue pays | Musician receives |
 | ---: | ---: | ---: | ---: |
-| ₱6,000 | ₱180 | ₱6,180 | ₱6,000 |
-| ₱15,000 | ₱450 | ₱15,450 | ₱15,000 |
-| ₱50,000 | ₱500 (cap) | ₱50,500 | ₱50,000 |
+| ₱2,000 | ₱60 | ₱2,060 | ₱2,000 |
+| ₱5,000 | ₱150 | ₱5,150 | ₱5,000 |
+| ₱10,000 | ₱300 | ₱10,300 | ₱10,000 |
 
-### 9.5 Optional plans — only after repeat usage
+### 9.5.1 Recruitment success fee — ₱175 (separate service)
 
-| Plan | Price | Trigger |
-| --- | ---: | --- |
-| Musician Pro | **₱99/month** | Highlighted profile, priority, extra demos |
-| Venue Starter | **₱499/month** | A venue posts 3+ gigs a month |
-| Venue Pro | **₱999/month** | Unlimited posting |
-| Recruiter | **₱799/month** | Repeat invites and hiring |
+- Fixed **₱175 per successfully hired musician**
+- Charged only after: recruiter selected the musician, musician accepted,
+  hiring client confirmed, and an administrator verified the successful
+  placement
+- Fee payer is chosen before the process starts: **recruiter or hiring client**
+- Musicians never pay it and receive 100% of their agreed compensation
+- One fee per musician per recruitment opportunity; separate opportunities
+  can generate separate fees
+- Payment status remains **pending** until a real/manual payment reference is
+  verified by an administrator
+- This is **not** combined with the venue 3% booking fee, bulk-search package
+  purchase, Recruitment Campaign promotion, or Recruiter Pro subscription
 
-### 9.6 Later — in-app payment (about 50+ bookings/month)
+### 9.6 Phase 4 plans - planned
 
-- **3% from the venue + 2% from the musician**
-- The musician's **first 3 gigs are free**
-- Money is held until the gig is complete
-- Payment processor fees apply
-- Not implemented in the prototype
+| Plan | Price | Billing | Renewal |
+| --- | ---: | --- | --- |
+| Musician Pro | **₱99/month** | Monthly | Renews until cancelled |
+| Venue Pro | **₱999/month** | Monthly | Renews until cancelled |
+| Recruiter Subscription | **₱799/month** | Monthly | Renews until cancelled |
 
-### 9.7 How the owner gets paid
+Basic features stay available to free users. Not active until plans and billing
+are implemented.
 
-- **Founding Venue Pass**, **boosts** and **plans** are paid directly to
-  Musika.
-- The **booking success fee** is charged to the venue when a booking is
+### 9.7 Phase 5 — payments and commissions, locked
+
+- Requires **50+ successful bookings in a month**
+- Requires a secure, verified payment integration
+- Tracks payment status, references, fees, payouts, refunds and cancellations
+- Commission structure is "to be defined before activation"
+- **Not active**: no transaction is displayed as paid or successful
+
+### 9.8 How the owner gets paid
+
+- **Founding Venue Pass**, planned **boosts** and planned **subscriptions**
+  would be paid directly to Musika.
+- The **Phase 3 booking fee** is charged to the venue when a booking is
   confirmed and refunded if the gig is cancelled.
-- The later in-app phase would deduct the 3% + 2% from the held payment.
+- Phase 5's commission structure is **to be defined**; it is not combined with
+  the Phase 3 rate.
 - The prototype itself never processes or stores money.
 
-### 9.8 Main risks
+### 9.9 Main risks
 
 - **Leakage:** venues and musicians can move to Messenger and skip the fee.
 - **Payment processor fees** reduce the later in-app margin.
@@ -284,7 +326,7 @@ Examples:
 - **Low booking volume** makes the success fee hard to collect.
 - **Boost adoption** may be lower than expected.
 
-### 9.9 Cost structure (hypothetical)
+### 9.10 Cost structure (hypothetical)
 
 - Hosting: API + PostgreSQL + CDN
 - Payment processor fees (later phase)
@@ -321,8 +363,8 @@ Examples:
 | **3. Hardening** | Auth refresh/revocation, photo validation, rate limits, tests | Done |
 | **4. Documentation** | User manual, test report, diagrams, usability kit | Done |
 | **5. Pilot** | Real venues/musicians, free usage, measure booked gigs | Future |
-| **6. Monetisation** | Founding Venue Pass, boosts, venue-only booking fee (3%, ₱100–₱500) | Future |
-| **7. Subscriptions** | Musician Pro, venue/recruiter plans, later in-app payment (3% venue + 2% musician) | Future |
+| **6. Monetisation** | Phased rollout: free growth, planned promotions, Phase 3 venue-only 3% fee (off by default), subscription plans, Phase 5 payment gating | Phase 1 active |
+| **7. Subscriptions** | Musician Pro, Venue Pro, Recruiter subscription; monthly renewal; not active | Future |
 
 ---
 

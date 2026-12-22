@@ -52,37 +52,35 @@ class SongCard extends StatelessWidget {
             radius: BorderRadius.circular(12),
             rings: true,
           ),
-          // Centre the 42 px button on the same point as the painted grooves.
+          // Centre the 56 px button on the same point as the painted grooves.
           Positioned(
-            left: c.maxWidth / 2 - 21,
-            top: c.maxHeight * kArtRingCenterY - 21,
+            left: c.maxWidth / 2 - 28,
+            top: c.maxHeight * kArtRingCenterY - 28,
             child: Container(
-              width: 42,
-              height: 42,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 color: MusikaColors.accent,
                 shape: BoxShape.circle,
-                boxShadow: accentGlow(opacity: 0.35, blur: 26),
+                boxShadow: accentGlow(opacity: 0.45, blur: 34),
               ),
               child: const Icon(
                 Icons.play_arrow_rounded,
-                size: 24,
+                size: 32,
                 color: MusikaColors.accentInk,
               ),
             ),
           ),
+          // Centred waveform across the bottom of the artwork.
           Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SoundWave(
-                width: c.maxWidth - 24,
-                height: 34,
-                bars: 32,
-                color: Colors.white.withValues(alpha: 0.78),
-              ),
+            left: c.maxWidth * 0.10,
+            right: c.maxWidth * 0.10,
+            bottom: 14,
+            child: SoundWave(
+              width: c.maxWidth * 0.80,
+              height: 40,
+              bars: 52,
+              color: Colors.white.withValues(alpha: 0.78),
             ),
           ),
         ],
@@ -107,7 +105,7 @@ class SongCard extends StatelessWidget {
       child: GestureDetector(
         onTap: () => context.go('/musicians/${artist.id}'),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: MusikaColors.card,
             borderRadius: BorderRadius.circular(16),
@@ -128,9 +126,9 @@ class SongCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 9.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.9,
+                        letterSpacing: 1.0,
                         color: MusikaColors.accent,
                       ),
                     ),
@@ -148,26 +146,27 @@ class SongCard extends StatelessWidget {
                   ],
                 ],
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 7),
               Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 14.5,
+                  fontSize: 18.5,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
                   color: MusikaColors.text,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Text(
                 artist.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Inter',
-                  fontSize: 12.5,
+                  fontSize: 14,
                   color: MusikaColors.muted,
                 ),
               ),

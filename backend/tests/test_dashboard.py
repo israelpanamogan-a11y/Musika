@@ -65,30 +65,20 @@ async def test_dashboard_recruiter_and_auth_required(api):
     assert anon.status_code == 401
 
 
-async def test_dashboard_recruiter_sees_applicants_to_their_gigs(api):
-    """A recruiter can post gigs, so they need the applicant number too."""
+async def test_dashboard_recruiter_cannot_post_standard_gigs(api):
+    """Recruiters use placements/bulk search; client venues own gig posts."""
     await _signup(api, "rec@test.ph", role="recruiter", name="Label")
-    await _signup(api, "m@test.ph")
     rtoken = await _login(api, "rec@test.ph")
-    mtoken = await _login(api, "m@test.ph")
     auth_r = {"Authorization": f"Bearer {rtoken}"}
-    auth_m = {"Authorization": f"Bearer {mtoken}"}
 
-    gig = (
-        await api.client.post(
-            "/api/v1/gigs",
-            json={"title": "Session gig", "budget": "8000"},
-            headers=auth_r,
-        )
-    ).json()
-    created = await api.client.post(
-        f"/api/v1/gigs/{gig['id']}/applications",
-        json={"message": "I can play"},
-        headers=auth_m,
+    r = await api.client.post(
+        "/api/v1/gigs",
+        json={"title": "Session gig", "budget": "8000"},
+        headers=auth_r,
     )
-    assert created.status_code == 201, created.text
+    assert r.status_code == 403, r.text
 
     r = await api.client.get("/api/v1/dashboard", headers=auth_r)
     assert r.status_code == 200, r.text
-    assert r.json()["gigs_open"] == 1
-    assert r.json()["applicants_awaiting_decision"] == 1
+    assert r.json()["role"] == "recruiter"
+    assert r.json()["gigs_total"] == 0

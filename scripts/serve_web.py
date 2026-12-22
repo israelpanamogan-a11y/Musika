@@ -32,6 +32,13 @@ class SpaHandler(http.server.SimpleHTTPRequestHandler):
         if resolved.is_dir():
             resolved = resolved / "index.html"
         if not resolved.exists():
+            # Only navigation routes fall back to the app shell. A missing
+            # asset (main.dart.js, fonts, JSON) must return 404: if it were
+            # answered with index.html, the browser would try to run HTML as
+            # JavaScript and the app would silently go blank.
+            name = pathlib.PurePosixPath(path.split("?", 1)[0]).name
+            if "." in name:
+                return str(resolved)
             return str(self.root / "index.html")
         return str(resolved)
 
@@ -66,7 +73,7 @@ def main() -> int:
     print(f"Serving {root} with SPA fallback on http://127.0.0.1:{port}")
     print("Deep links like /gigs and /dashboard will work. Ctrl+C to stop.")
     try:
-        http.server.HTTPServer(("127.0.0.1", port), SpaHandler).serve_forever()
+        http.server.ThreadingHTTPServer(("127.0.0.1", port), SpaHandler).serve_forever()
     except KeyboardInterrupt:
         print("\nStopped.")
     return 0

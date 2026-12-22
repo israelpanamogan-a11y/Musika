@@ -176,8 +176,8 @@ check("recruiter", "duplicate pending invite blocked", s == 409, f"HTTP {s}")
 s, b = call("POST", "/invites", {"musician_id": client_id, "message": "x"}, token=rec_tok)
 check("recruiter", "cannot invite a non-musician", s == 422, f"HTTP {s}")
 
-s, gig2 = call("POST", "/gigs", {"title": "Showcase slot", "budget": "4000"}, token=rec_tok)
-check("recruiter", "can also post a gig", s == 201)
+s, _b = call("POST", "/gigs", {"title": "Showcase slot", "budget": "4000"}, token=rec_tok)
+check("recruiter", "cannot post a standard gig", s == 403, f"HTTP {s}")
 
 s, b = call("GET", "/invites/mine", token=rec_tok)
 check("recruiter", "tracks invites sent", s == 200 and b["total"] >= 1, f"{b.get('total')} sent")

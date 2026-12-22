@@ -144,8 +144,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         LayoutBuilder(
                           builder: (context, c) {
                             final columns = c.maxWidth > 1000 ? 4 : (c.maxWidth > 640 ? 2 : 1);
-                            // The artwork is near-square, as in the reference,
-                            // so the row height follows the card width.
+                            // Square artwork, so the row height follows the
+                            // card width.
                             const gap = 22.0;
                             final cardWidth = (c.maxWidth - gap * (columns - 1)) / columns;
                             return GridView.builder(
@@ -156,11 +156,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 crossAxisCount: columns,
                                 mainAxisSpacing: 30,
                                 crossAxisSpacing: gap,
-                                mainAxisExtent: cardWidth / 1.06 + 66,
+                                mainAxisExtent: cardWidth + 66,
                               ),
                               itemBuilder: (_, i) => MusicianCard(
                                 musician: artists[i],
                                 badge: _badgeFor(artists[i]),
+                                // Every fourth card is blue, as in the
+                                // reference; the first one stays spinning
+                                // and the rest start on hover.
+                                blue: i % 4 == 3,
+                                animate: i == 0,
                                 onTap: () => context.go('/musicians/${artists[i].id}'),
                               ),
                             );

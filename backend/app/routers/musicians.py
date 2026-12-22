@@ -44,6 +44,16 @@ async def _musician_to_out(db: AsyncSession, user: User, profile: MusicianProfil
         rate_min=profile.rate_min,
         available=profile.available,
         demo_link=profile.demo_link,
+        primary_role=profile.primary_role,
+        experience_level=profile.experience_level,
+        years_experience=profile.years_experience,
+        availability_status=profile.availability_status,
+        performance_type=profile.performance_type,
+        skills=list(profile.skills or []),
+        qualifications=profile.qualifications,
+        province=profile.province,
+        region=profile.region,
+        open_to_opportunities=profile.open_to_opportunities,
         average_rating=avg,
         review_count=int(row[1] or 0),
         created_at=user.created_at,
@@ -58,6 +68,13 @@ async def list_musicians(
     location: str | None = None,
     max_rate: float | None = Query(default=None, ge=0),
     available: bool | None = None,
+    primary_role: str | None = None,
+    experience_level: str | None = None,
+    performance_type: str | None = None,
+    availability_status: str | None = None,
+    province: str | None = None,
+    region: str | None = None,
+    open_to_opportunities: bool | None = None,
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ) -> MusicianPage:
@@ -78,6 +95,20 @@ async def list_musicians(
         stmt = stmt.where(MusicianProfile.rate_min <= max_rate)
     if available is not None:
         stmt = stmt.where(MusicianProfile.available.is_(available))
+    if primary_role:
+        stmt = stmt.where(MusicianProfile.primary_role.ilike(f"%{primary_role.strip()}%"))
+    if experience_level:
+        stmt = stmt.where(MusicianProfile.experience_level.ilike(experience_level.strip()))
+    if performance_type:
+        stmt = stmt.where(MusicianProfile.performance_type.ilike(performance_type.strip()))
+    if availability_status:
+        stmt = stmt.where(MusicianProfile.availability_status.ilike(availability_status.strip()))
+    if province:
+        stmt = stmt.where(MusicianProfile.province.ilike(f"%{province.strip()}%"))
+    if region:
+        stmt = stmt.where(MusicianProfile.region.ilike(f"%{region.strip()}%"))
+    if open_to_opportunities is not None:
+        stmt = stmt.where(MusicianProfile.open_to_opportunities.is_(open_to_opportunities))
 
     count_stmt = (
         select(func.count())
@@ -117,6 +148,16 @@ async def list_musicians(
                 rate_min=profile.rate_min,
                 available=profile.available,
                 demo_link=profile.demo_link,
+                primary_role=profile.primary_role,
+                experience_level=profile.experience_level,
+                years_experience=profile.years_experience,
+                availability_status=profile.availability_status,
+                performance_type=profile.performance_type,
+                skills=list(profile.skills or []),
+                qualifications=profile.qualifications,
+                province=profile.province,
+                region=profile.region,
+                open_to_opportunities=profile.open_to_opportunities,
                 average_rating=avg,
                 review_count=rc,
                 created_at=user.created_at,
@@ -175,6 +216,16 @@ async def get_musician(musician_id: str, db: DbSession) -> MusicianDetailOut:
         rate_min=profile.rate_min,
         available=profile.available,
         demo_link=profile.demo_link,
+        primary_role=profile.primary_role,
+        experience_level=profile.experience_level,
+        years_experience=profile.years_experience,
+        availability_status=profile.availability_status,
+        performance_type=profile.performance_type,
+        skills=list(profile.skills or []),
+        qualifications=profile.qualifications,
+        province=profile.province,
+        region=profile.region,
+        open_to_opportunities=profile.open_to_opportunities,
         average_rating=avg,
         review_count=int(rating[1] or 0),
         created_at=user.created_at,
@@ -230,6 +281,26 @@ async def update_my_profile(
             profile.available = data["available"]
         if "demo_link" in data:
             profile.demo_link = data["demo_link"]
+        if "primary_role" in data and data["primary_role"] is not None:
+            profile.primary_role = data["primary_role"].strip()
+        if "experience_level" in data and data["experience_level"] is not None:
+            profile.experience_level = data["experience_level"].strip()
+        if "years_experience" in data and data["years_experience"] is not None:
+            profile.years_experience = data["years_experience"]
+        if "availability_status" in data and data["availability_status"] is not None:
+            profile.availability_status = data["availability_status"].strip()
+        if "performance_type" in data and data["performance_type"] is not None:
+            profile.performance_type = data["performance_type"].strip()
+        if "skills" in data and data["skills"] is not None:
+            profile.skills = [s.strip() for s in data["skills"] if s.strip()]
+        if "qualifications" in data and data["qualifications"] is not None:
+            profile.qualifications = data["qualifications"]
+        if "province" in data and data["province"] is not None:
+            profile.province = data["province"].strip()
+        if "region" in data and data["region"] is not None:
+            profile.region = data["region"].strip()
+        if "open_to_opportunities" in data and data["open_to_opportunities"] is not None:
+            profile.open_to_opportunities = data["open_to_opportunities"]
 
     await db.commit()
     await db.refresh(current_user)

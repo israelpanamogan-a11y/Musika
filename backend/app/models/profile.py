@@ -2,7 +2,7 @@ import datetime as dt
 import decimal
 import uuid
 
-from sqlalchemy import ARRAY, Boolean, DateTime, ForeignKey, Index, Numeric, String, Text, func, text
+from sqlalchemy import ARRAY, Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,6 +30,38 @@ class MusicianProfile(Base):
         Numeric(10, 2), nullable=False, default=decimal.Decimal("0"), server_default=text("0")
     )
     available: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    # Bulk Talent Search fields. Existing profiles keep empty defaults until
+    # the musician fills them in; the search surfaces only real stored values.
+    primary_role: Mapped[str] = mapped_column(
+        String(60), nullable=False, default="", server_default=""
+    )
+    experience_level: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="", server_default=""
+    )
+    years_experience: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    availability_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="available", server_default="available"
+    )
+    performance_type: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="", server_default=""
+    )
+    skills: Mapped[list[str]] = mapped_column(
+        ARRAY(String(80)), nullable=False, default=list, server_default=text("'{}'::varchar[]")
+    )
+    qualifications: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
+    province: Mapped[str] = mapped_column(
+        String(80), nullable=False, default="", server_default=""
+    )
+    region: Mapped[str] = mapped_column(
+        String(80), nullable=False, default="", server_default=""
+    )
+    open_to_opportunities: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
     demo_link: Mapped[str | None] = mapped_column(String(400), nullable=True)

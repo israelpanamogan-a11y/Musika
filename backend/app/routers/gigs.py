@@ -1,3 +1,4 @@
+import decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -6,8 +7,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_current_user_optional, require_roles, write_rate_limit
 from app.core.errors import AppError
+from app.core.membership import (
+    FREE_MONTHLY_POSTINGS,
+    is_pass_active,
+    postings_used_this_month,
+)
+from app.core.monetization import get_config
+from app.core.pricing import booking_fee, musician_receives
 from app.db.session import get_session
-from app.models import Application, Gig, Review, User
+from app.models import Application, Gig, Review, User, VenueMembership
 from app.schemas.gigs import GigCreate, GigDetailOut, GigOut, GigPage, GigUpdate
 
 router = APIRouter(tags=["gigs"])
@@ -18,6 +26,29 @@ _GIG_STATUSES = {"open", "booked", "completed", "cancelled"}
 
 async def _gig_out(db: AsyncSession, gig: Gig) -> GigOut:
     client = await db.get(User, gig.client_id)
+
+    # A confirmed booking keeps the fee it was booked under. Open gigs show
+    # the current Phase 3 rate when that phase is enabled, otherwise no fee.
+    config = await get_config(db)
+    if gig.booking_fee_rate is not None and gig.booking_fee_amount is not None:
+        rate = gig.booking_fee_rate
+        fee = gig.booking_fee_amount
+        confirmed = gig.status in ("booked", "completed")
+    elif (
+        config.booking_fees_enabled
+        and gig.status == "open"
+        and client is not None
+        and client.role == "client"
+    ):
+        # Phase 3 is a venue fee. Recruiter gigs are monetized separately.
+        rate = config.booking_fee_percent
+        fee = booking_fee(gig.budget, rate)
+        confirmed = False
+    else:
+        rate = decimal.Decimal("0")
+        fee = decimal.Decimal("0")
+        confirmed = False
+
     return GigOut(
         id=gig.id,
         client_id=gig.client_id,
@@ -28,11 +59,37 @@ async def _gig_out(db: AsyncSession, gig: Gig) -> GigOut:
         location=gig.location,
         date=gig.date,
         budget=gig.budget,
+        booking_fee_rate=rate,
+        booking_fee=fee,
+        venue_total=musician_receives(gig.budget) + fee,
+        musician_receives=musician_receives(gig.budget),
+        booking_fee_confirmed=confirmed,
         description=gig.description,
         status=gig.status,
         created_at=gig.created_at,
         updated_at=gig.updated_at,
     )
+
+
+async def _require_posting_allowance(db: AsyncSession, user: User) -> None:
+    """Free venue accounts get a monthly standard-posting allowance.
+
+    An active Founding Venue Pass has no posting limit. An expired pass is a
+    free account again, so the same monthly allowance applies.
+    """
+    if user.role != "client":
+        return
+    row = await db.get(VenueMembership, user.id)
+    if is_pass_active(row):
+        return
+    used = await postings_used_this_month(db, user.id)
+    if used >= FREE_MONTHLY_POSTINGS:
+        raise AppError(
+            "posting_limit_reached",
+            f"Free venue accounts can post {FREE_MONTHLY_POSTINGS} standard gigs "
+            "per month. Activate the Founding Venue Pass for unlimited postings.",
+            403,
+        )
 
 
 @router.get("/gigs", response_model=GigPage)
@@ -48,7 +105,7 @@ async def list_gigs(
     offset: int = Query(default=0, ge=0),
     mine: bool = Query(
         default=False,
-        description="Only the gigs the signed-in user posted (venue or recruiter).",
+        description="Only the gigs the signed-in venue posted.",
     ),
     current_user: User | None = Depends(get_current_user_optional),
 ) -> GigPage:
@@ -155,8 +212,12 @@ async def get_gig(
 async def create_gig(
     payload: GigCreate,
     db: DbSession,
-    current_user: User = Depends(require_roles("client", "recruiter")),
+    current_user: User = Depends(require_roles("client")),
 ) -> GigOut:
+    # Serialise this venue's creates so two simultaneous requests cannot both
+    # squeeze past the last free posting.
+    await db.execute(select(User.id).where(User.id == current_user.id).with_for_update())
+    await _require_posting_allowance(db, current_user)
     gig = Gig(
         client_id=current_user.id,
         title=payload.title.strip(),
@@ -178,7 +239,7 @@ async def update_gig(
     gig_id: str,
     payload: GigUpdate,
     db: DbSession,
-    current_user: User = Depends(require_roles("client", "recruiter")),
+    current_user: User = Depends(require_roles("client")),
 ) -> GigOut:
     import uuid
 
@@ -215,7 +276,7 @@ async def update_gig(
 async def cancel_gig(
     gig_id: str,
     db: DbSession,
-    current_user: User = Depends(require_roles("client", "recruiter")),
+    current_user: User = Depends(require_roles("client")),
 ) -> GigOut:
     import uuid
 
@@ -247,7 +308,7 @@ async def cancel_gig(
 async def complete_gig(
     gig_id: str,
     db: DbSession,
-    current_user: User = Depends(require_roles("client", "recruiter")),
+    current_user: User = Depends(require_roles("client")),
 ) -> GigOut:
     import uuid
 

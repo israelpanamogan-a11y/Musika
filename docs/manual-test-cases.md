@@ -44,7 +44,7 @@ the mockup.
 | TC-26 | Withdraw an application, then apply to the same gig again | The same application is re-opened as pending with the new message — not a second application | HTTP 201, status=pending, same application id, total applicants still 1 | **PASS** |
 | TC-27 | Open "My gigs" as a client | Only the gigs that account posted are listed | HTTP 200, total = the gigs it posted | **PASS** |
 | TC-28 | Open a completed gig you were not part of | The review button is not offered | HTTP 200, can_review=false | **PASS** |
-| TC-29 | At 800 px wide, open the account menu as a client or recruiter | "My gigs" is present alongside "Post gig" | Both menu items visible; both routes open | **PASS** |
+| TC-29 | At 800 px wide, open the account menu as a client, then as a recruiter | The client sees "My gigs" and "Post gig"; the recruiter sees recruitment and bulk-search links instead | Client menu items open; recruiter is redirected away from `/gigs/new` and `/gigs/mine` | **PASS** |
 | TC-30 | Click "View applicants" on the client dashboard | The browser goes to My gigs, not the public board | `/gigs/mine` | **PASS** |
 | TC-31 | Open a completed gig under My applications | A "Completed" filter and a direct "Review" button are shown | Filter count 1; Review opens `/gigs/:id/review` | **PASS** |
 | TC-32 | Click "All open gigs" on the gig board | Only open gigs are requested and shown; the button becomes "All gigs" | `GET /gigs?status=open` | **PASS** |

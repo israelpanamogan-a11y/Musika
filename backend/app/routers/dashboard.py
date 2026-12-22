@@ -5,9 +5,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_session
-from app.models import Application, Gig, Invite, MusicianProfile, Review, User
+from app.models import Application, Gig, Invite, MusicianProfile, RecruitmentPlacement, Review, User
 from app.schemas.dashboard import DashboardOut, DashboardProfile
 from app.core.deps import get_current_user
+from app.core.membership import membership_out
+from app.core.monetization import get_config
+from app.core.recruitment import summary_for_recruiter
 
 router = APIRouter(tags=["dashboard"])
 DbSession = Annotated[AsyncSession, Depends(get_session)]
@@ -20,6 +23,16 @@ def _strength(checks: list[tuple[str, bool]]) -> tuple[int, list[str]]:
     done = sum(1 for _, ok in checks if ok)
     missing = [label for label, ok in checks if not ok]
     return round(done / len(checks) * 100), missing
+
+
+async def _venue_membership_out(db: AsyncSession, user: User):
+    config = await get_config(db)
+    return await membership_out(
+        db,
+        user,
+        booking_fee_rate=config.booking_fee_percent if config.booking_fees_enabled else 0,
+        booking_fee_enabled=config.booking_fees_enabled,
+    )
 
 
 async def _own_profile(db: AsyncSession, user: User) -> DashboardProfile:
@@ -95,6 +108,14 @@ async def get_dashboard(
         invites_waiting = (
             await db.execute(
                 select(func.count(Invite.id)).where(Invite.musician_id == uid, Invite.status == "sent")
+            )
+        ).scalar_one()
+        placements_pending = (
+            await db.execute(
+                select(func.count(RecruitmentPlacement.id)).where(
+                    RecruitmentPlacement.musician_id == uid,
+                    RecruitmentPlacement.status == "pending_musician",
+                )
             )
         ).scalar_one()
         avg_row = (
@@ -173,6 +194,7 @@ async def get_dashboard(
             review_count=int(avg_row[1] or 0),
             recent_activity=recent,
             profile=await _own_profile(db, current_user),
+            recruitment_placements_pending=int(placements_pending or 0),
             reply_needed_count=int(invites_waiting),
             reply_needed_from=pending_invite,
         )
@@ -191,6 +213,14 @@ async def get_dashboard(
                 select(func.count(Application.id))
                 .join(Gig, Gig.id == Application.gig_id)
                 .where(Gig.client_id == uid, Application.status == "pending")
+            )
+        ).scalar_one()
+        recruitment_confirmations = (
+            await db.execute(
+                select(func.count(RecruitmentPlacement.id)).where(
+                    RecruitmentPlacement.client_id == uid,
+                    RecruitmentPlacement.status == "pending_client",
+                )
             )
         ).scalar_one()
         recent_gigs = (
@@ -257,6 +287,8 @@ async def get_dashboard(
             applicants_awaiting_decision=int(awaiting),
             recent_activity=recent,
             profile=await _own_profile(db, current_user),
+            venue_membership=await _venue_membership_out(db, current_user),
+            recruitment_confirmations_pending=int(recruitment_confirmations or 0),
             reply_needed_count=int(awaiting),
             reply_needed_from=pending_applicant[0] if pending_applicant else None,
             reply_needed_context=pending_applicant[1] if pending_applicant else None,
@@ -325,6 +357,7 @@ async def get_dashboard(
                 .limit(1)
             )
         ).scalar_one_or_none()
+        recruitment = await summary_for_recruiter(db, uid)
         return DashboardOut(
             role=role,
             user_id=uid,
@@ -338,6 +371,14 @@ async def get_dashboard(
             gigs_cancelled=gig_status.get("cancelled", 0),
             gigs_total=sum(gig_status.values()),
             applicants_awaiting_decision=int(awaiting or 0),
+            recruitment_requests=recruitment.total_requests,
+            musicians_discovered=recruitment.musicians_discovered,
+            shortlisted_musicians=recruitment.shortlisted_musicians,
+            successful_placements=recruitment.successful_placements,
+            pending_placements=recruitment.pending_placements,
+            recruitment_fees_total=recruitment.total_fees,
+            recruitment_fees_pending=recruitment.pending_fees,
+            recruitment_fees_paid=recruitment.paid_fees,
             recent_activity=recent,
             profile=await _own_profile(db, current_user),
             reply_needed_count=status_counts.get("sent", 0),

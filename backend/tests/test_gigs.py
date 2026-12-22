@@ -62,6 +62,14 @@ async def test_create_gig_happy_and_forbidden(api):
     mtoken = await _login(api, "m@test.ph")
     f = await api.client.post("/api/v1/gigs", json={"title": "X"}, headers={"Authorization": f"Bearer {mtoken}"})
     assert f.status_code == 403
+    await _signup(api, "r@test.ph", role="recruiter", name="Label")
+    rtoken = await _login(api, "r@test.ph")
+    rf = await api.client.post(
+        "/api/v1/gigs",
+        json={"title": "Recruiter standard gig"},
+        headers={"Authorization": f"Bearer {rtoken}"},
+    )
+    assert rf.status_code == 403
     anon = await api.client.post("/api/v1/gigs", json={"title": "X"})
     assert anon.status_code == 401
 

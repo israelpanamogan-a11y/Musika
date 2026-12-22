@@ -264,15 +264,15 @@ s, b = call("GET", "/invites/mine", token=recruiter_tok)
 check("recruiter", "tracks the invites they sent", s == 200 and b.get("total", 0) >= 1,
       f"{b.get('total')} sent")
 
-s, rgig = call("POST", "/gigs", {
-    "title": "OPM EP Session - Producer", "genre_needed": "Producer",
+s, b = call("POST", "/gigs", {
+    "title": "Recruiter standard gig", "genre_needed": "Producer",
     "location": "Cebu", "budget": "12000",
 }, token=recruiter_tok)
-check("recruiter", "can also post a gig", s == 201, f"HTTP {s}")
+check("recruiter", "cannot post a standard gig", s == 403, f"HTTP {s}")
 
-s, b = call("GET", "/gigs?mine=true", token=recruiter_tok)
-check("recruiter", "lists their own gigs (My gigs)", s == 200 and b.get("total", 0) >= 1,
-      f"{b.get('total')} gigs")
+s, b = call("GET", "/dashboard", token=recruiter_tok)
+check("recruiter", "sees the recruiter dashboard", s == 200 and b.get("role") == "recruiter",
+      f"HTTP {s}")
 
 # ===========================================================================
 # INVITES — the musician answers

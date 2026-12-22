@@ -41,6 +41,12 @@ async def get_current_user(
     user = await db.get(User, user_id)
     if user is None:
         raise AppError("not_authenticated", "Account not found.", 401)
+    if user.is_suspended:
+        raise AppError(
+            "account_suspended",
+            "This account is suspended. Contact the Musika admin team.",
+            403,
+        )
     return user
 
 
@@ -55,7 +61,10 @@ async def get_current_user_optional(
         user_id = decode_token(token, "access")
     except AppError:
         return None
-    return await db.get(User, user_id)
+    user = await db.get(User, user_id)
+    if user is None or user.is_suspended:
+        return None
+    return user
 
 
 def require_roles(*roles: str):

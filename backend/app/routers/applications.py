@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -7,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import require_roles, write_rate_limit
 from app.core.errors import AppError
+from app.core.monetization import get_config
+from app.core.pricing import booking_fee
 from app.db.session import get_session
 from app.models import Application, Gig, User
 from app.schemas.applications import ApplicationCreate, ApplicationOut, ApplicationPage
@@ -106,7 +109,7 @@ async def list_gig_applications(
     status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
-    current_user: User = Depends(require_roles("client", "recruiter")),
+    current_user: User = Depends(require_roles("client")),
 ) -> ApplicationPage:
     import uuid
 
@@ -151,7 +154,7 @@ async def my_applications(
 async def accept_application(
     application_id: str,
     db: DbSession,
-    current_user: User = Depends(require_roles("client", "recruiter")),
+    current_user: User = Depends(require_roles("client")),
 ) -> ApplicationOut:
     import uuid
 
@@ -175,9 +178,24 @@ async def accept_application(
     if gig.status != "open":
         raise AppError("conflict", "This gig is no longer open.", 409)
 
-    # Accept transaction: book the gig, reject other pending applications
+    # Accept transaction: book the gig, reject other pending applications.
+    # Freeze the applicable Phase 3 fee now, if that phase is enabled. Later
+    # configuration changes must not rewrite an already-confirmed booking.
     app_row.status = "accepted"
     gig.status = "booked"
+    gig.booked_at = dt.datetime.now(dt.timezone.utc)
+    config = await get_config(db)
+    venue = await db.get(User, gig.client_id)
+    if (
+        config.booking_fees_enabled
+        and venue is not None
+        and venue.role == "client"
+    ):
+        gig.booking_fee_rate = config.booking_fee_percent
+        gig.booking_fee_amount = booking_fee(gig.budget, config.booking_fee_percent)
+    else:
+        gig.booking_fee_rate = None
+        gig.booking_fee_amount = None
     await db.execute(
         update(Application)
         .where(Application.gig_id == gig.id, Application.status == "pending", Application.id != aid)
@@ -192,7 +210,7 @@ async def accept_application(
 async def reject_application(
     application_id: str,
     db: DbSession,
-    current_user: User = Depends(require_roles("client", "recruiter")),
+    current_user: User = Depends(require_roles("client")),
 ) -> ApplicationOut:
     import uuid
 
